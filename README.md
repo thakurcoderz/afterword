@@ -1,0 +1,81 @@
+# Afterword
+
+Afterword reads the meetings that Hex records on your Mac and turns each transcript into the things you'd otherwise write by hand:
+
+- **Summary**: a title (when Hex only has a Meet code), overview, key points, decisions, open questions and topic sections.
+- **Action items**: split into *mine* and *theirs*, with owners and due dates when they were said.
+- **Follow-up email**: a short recap draft, ready to paste.
+- **Worklog**: 3-5 lines for your daily log.
+
+Every point links back to a transcript timestamp, so you can check what the model claims.
+
+It comes as a CLI and a macOS menu-bar app (Tauri + React + shadcn/ui).
+
+## Privacy
+
+- Hex's folder (`~/Library/Application Support/hex/meetings`) is only ever **read**. Nothing there is written, moved or deleted.
+- Outputs stay on your Mac: JSON files in `~/Library/Application Support/afterword/<meeting-id>/` and a local Postgres database.
+- **Running a generator sends that meeting's transcript to Anthropic** through the `claude` CLI. Nothing is sent until you press **Run** or run `afterword run`. The app shows a "Cloud · model" badge wherever a run can happen.
+- The summary and action items each send the transcript. The email and worklog are written from those stored outputs when they exist, so they don't send it again.
+
+## Requirements
+
+- macOS with Hex installed and some recorded meetings
+- Claude Code CLI, logged in (`claude` on your PATH or in `~/.local/bin`)
+- PostgreSQL on `127.0.0.1:5432` with user `postgres` and a database named `afterword` (for example via Burrow: `burrow db create --service postgres afterword`)
+- Rust (edition 2024) and a recent Node.js (developed on Node 24)
+
+## CLI
+
+```sh
+cargo run -- list                                  # meetings, newest first, with what already ran
+cargo run -- run <meeting-id>                      # all generators
+cargo run -- run <meeting-id> --gen summary,actions
+cargo run -- run <meeting-id> --model claude-sonnet-5-5 --force
+cargo run -- model                                 # show the default model
+cargo run -- model claude-sonnet-5-5               # save a new default
+cargo run -- prompt actions                        # show a generator's system prompt
+cargo run -- prompt actions --set my-prompt.txt    # replace it (--reset to go back)
+```
+
+A generator doesn't run again when the same model already ran it on the same transcript; use `--force` to redo it.
+
+## Menu-bar app
+
+```sh
+npm install
+npm run tauri dev
+```
+
+The app lives in the menu bar (no Dock icon). It has a meeting list with **⌘K** search over titles and transcripts, filters by source and run state, tabs for each output with copy buttons, and Settings to pick the model and edit every prompt.
+
+To build and install:
+
+```sh
+npm run tauri build
+ditto target/release/bundle/macos/Afterword.app /Applications/Afterword.app
+```
+
+Quit the running app from its menu-bar icon before replacing it.
+
+## Configuration
+
+Model and prompts are set in the app's Settings or with `afterword model` / `afterword prompt`. These environment variables override paths for the CLI and `tauri dev` (an app opened from Finder doesn't see them):
+
+| Variable | Default |
+|---|---|
+| `AFTERWORD_HEX_DIR` | `~/Library/Application Support/hex/meetings` |
+| `AFTERWORD_OUTPUT_DIR` | `~/Library/Application Support/afterword` |
+| `AFTERWORD_DATABASE_URL` | `postgres://postgres@127.0.0.1:5432/afterword` |
+| `AFTERWORD_MODEL` | `claude-haiku-5-5` (used until a model is saved in Settings) |
+| `AFTERWORD_CLAUDE_BIN` | `claude` on PATH, then `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` |
+
+## Development
+
+```sh
+cargo test --workspace                          # needs Postgres; tests create throwaway databases
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all
+```
+
+Tests use fixture meetings and a fake model, so they never call Claude. Code layout and conventions are in [AGENTS.md](AGENTS.md); the visual system is in [theme.md](theme.md).
