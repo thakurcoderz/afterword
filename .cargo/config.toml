@@ -1,0 +1,3 @@
+[env]
+# sqlx::test creates throwaway databases from DATABASE_URL; the app itself reads AFTERWORD_DATABASE_URL.
+DATABASE_URL = "postgres://postgres@127.0.0.1:5432/afterword_testing"

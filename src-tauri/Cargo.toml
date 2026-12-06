@@ -1,0 +1,30 @@
+[package]
+name = "afterword-app"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Tauri needs a lib name distinct from the bin name (cargo#8519); keep `app_lib` when renaming the package.
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+afterword = { path = ".." }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "macros", "migrate"] }
+thiserror = "2"
+
+[features]
+# Enables src/testing.rs (Tauri mock runtime); `cargo test` turns it on through the self dev-dependency below.
+testing = ["tauri/test"]
+
+[dev-dependencies]
+afterword-app = { path = ".", features = ["testing"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

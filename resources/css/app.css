@@ -1,0 +1,148 @@
+/* Tokens come from theme.md; change them there first, then here. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* macOS sizes: 13px body (text-sm), 11px captions (text-xs); spacing stays on the 4px grid. */
+@theme {
+  --text-xs: 0.6875rem;
+  --text-xs--line-height: 1.27;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.33;
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-local: var(--local);
+  --color-cloud: var(--cloud);
+  --color-theirs: var(--theirs);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --radius: 0.5rem;
+  --background: #faf9f6;
+  --foreground: #1c1b19;
+  --card: #ffffff;
+  --card-foreground: #1c1b19;
+  --popover: #ffffff;
+  --popover-foreground: #1c1b19;
+  --primary: #2c55c9;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f0eb;
+  --secondary-foreground: #1c1b19;
+  --muted: #f2f0eb;
+  --muted-foreground: #68645d;
+  --accent: #eaeffb;
+  --accent-foreground: #2c55c9;
+  --destructive: #b42318;
+  --border: #e6e2da;
+  --input: #e6e2da;
+  --ring: #2c55c9;
+  --local: #2d7048;
+  --cloud: #a3540a;
+  --theirs: #cfcac0;
+  --sidebar: #f2f0eb;
+  --sidebar-foreground: #1c1b19;
+  --sidebar-primary: #2c55c9;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eaeffb;
+  --sidebar-accent-foreground: #2c55c9;
+  --sidebar-border: #e6e2da;
+  --sidebar-ring: #2c55c9;
+}
+
+.dark {
+  --background: #161514;
+  --foreground: #edeae4;
+  --card: #1f1e1c;
+  --card-foreground: #edeae4;
+  --popover: #1f1e1c;
+  --popover-foreground: #edeae4;
+  --primary: #86a2f2;
+  --primary-foreground: #161514;
+  --secondary: #1b1a18;
+  --secondary-foreground: #edeae4;
+  --muted: #1b1a18;
+  --muted-foreground: #a39e95;
+  --accent: #232a3d;
+  --accent-foreground: #86a2f2;
+  --destructive: #f07a6e;
+  --border: #302e2a;
+  --input: #302e2a;
+  --ring: #86a2f2;
+  --local: #6cc08e;
+  --cloud: #e9a657;
+  --theirs: #45423c;
+  --sidebar: #1b1a18;
+  --sidebar-foreground: #edeae4;
+  --sidebar-primary: #86a2f2;
+  --sidebar-primary-foreground: #161514;
+  --sidebar-accent: #232a3d;
+  --sidebar-accent-foreground: #86a2f2;
+  --sidebar-border: #302e2a;
+  --sidebar-ring: #86a2f2;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-background text-foreground text-sm;
+    cursor: default;
+    user-select: none;
+  }
+  /* Outputs are meant to be selected and copied; chrome is not. */
+  .selectable {
+    user-select: text;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

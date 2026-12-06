@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stands in for the claude CLI: swallows the prompt and returns one fixed structured answer.
+cat > /dev/null
+printf '%s\n' '{"type":"result","is_error":false,"structured_output":{"mine":[],"theirs":[{"text":"Fix tax rounding","owner":"Asha","due":null,"start_ms":9100}],"title":"Tax rounding fix","overview":"Invoices.","key_points":[],"decisions":[],"open_questions":[],"sections":[],"subject":"Recap","body":"Hi all,","entries":[]}}'

@@ -1,0 +1,4 @@
+{"source":"system","start_ms":0,"end_ms":4000,"text":"Can you send the invoice report by Friday?"}
+{"source":"microphone","start_ms":4000,"end_ms":9000,"text":"Yes, I'll send the in voice report Friday."}
+
+{"source":"system","start_ms":9000,"end_ms":15000,"text":"I will fix the tax rounding bug."}
