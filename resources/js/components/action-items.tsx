@@ -1,54 +1,45 @@
 import { CopyButton } from "@/components/copy-button";
-import { TimestampChip } from "@/components/timestamp-chip";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SheetHead, SheetList, SheetRow, Sheet } from "@/components/sheet";
 import { clock } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 type Item = { text: string; due: string | null; start_ms: number; owner?: string };
 export type ActionItemsOutput = { mine: Item[]; theirs: Item[] };
 
 export function ActionItems({ output }: { output: ActionItemsOutput }) {
   return (
-    <Card className="gap-0 py-0">
-      <CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
-        <CardTitle className="text-base font-semibold">Action items</CardTitle>
-        <CardAction>
-          <CopyButton text={asText(output)} label="Copy all" />
-        </CardAction>
-      </CardHeader>
-      <CardContent className="px-0">
-        <Group title="Mine" items={output.mine} mine />
-        <Group title="Theirs" items={output.theirs} />
-      </CardContent>
-    </Card>
+    <Sheet>
+      <SheetHead title="Action items">
+        <CopyButton text={asText(output)} label="Copy all" />
+      </SheetHead>
+      <Group title="Mine" items={output.mine} owner="mine" />
+      <Group title="Theirs" items={output.theirs} owner="theirs" />
+    </Sheet>
   );
 }
 
-function Group({ title, items, mine = false }: { title: string; items: Item[]; mine?: boolean }) {
+/** Ownership is drawn in the margin rule itself: accent for mine, warm grey for theirs. */
+function Group({ title, items, owner }: { title: string; items: Item[]; owner: "mine" | "theirs" }) {
   return (
     <section>
-      <div className="flex items-center justify-between px-4 pt-3 pb-1">
-        <h3 className="font-medium">{title}</h3>
-        {items.length > 0 && <CopyButton text={[title, ...items.map(line)].join("\n")} />}
-      </div>
-      {items.length === 0 && <p className="px-4 pb-3 text-muted-foreground">None</p>}
-      <ul className="selectable divide-y">
+      <SheetHead title={title} level={3}>
+        {items.length > 0 && <CopyButton quiet text={[title, ...items.map(line)].join("\n")} />}
+      </SheetHead>
+      <SheetList>
+        {items.length === 0 && (
+          <SheetRow>
+            <p className="text-muted-foreground">None</p>
+          </SheetRow>
+        )}
         {items.map((item) => (
-          <li key={`${item.start_ms}-${item.text}`} className="group flex gap-3 px-4 py-2.5">
-            <span aria-hidden className={cn("w-0.5 shrink-0 rounded-full", mine ? "bg-primary" : "bg-theirs")} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-1.5">
-                <TimestampChip ms={item.start_ms} />
-                <p>
-                  {item.owner && <span className="font-medium">{item.owner}: </span>}
-                  {item.text}
-                </p>
-              </div>
-              {item.due && <p className="pl-[3.25rem] text-[12px] text-muted-foreground">Due {item.due}</p>}
-            </div>
-          </li>
+          <SheetRow key={`${item.start_ms}-${item.text}`} ms={item.start_ms} owner={owner}>
+            <p>
+              {item.owner && <span className="font-medium">{item.owner}: </span>}
+              {item.text}
+            </p>
+            {item.due && <p className="text-[12px] text-muted-foreground">Due {item.due}</p>}
+          </SheetRow>
         ))}
-      </ul>
+      </SheetList>
     </section>
   );
 }

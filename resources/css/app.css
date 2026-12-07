@@ -1,7 +1,18 @@
-/* Tokens come from theme.md; change them there first, then here. */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full
+ * paper: #faf9f6 · accent: #2c55c9 · display: SF Pro · body: SF Pro
+ * nav: kept (sidebar of meetings by day, a top bar under 760px) · signature: one sheet per output, a timestamp before every item · states: empty, error, running
+ * axes: light/grotesk-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 · weakest: V, the shell is the project's own by rule, so the change lives in the output sheet and the settings grid */
+/* Hallmark · finish-review: subagent · 6 findings · 4 resolved 1 partial (running state not captured) 1 unresolved (full-page shots stop at the fold) · gap: none */
+/* Hallmark · waive 39b · controls 28px high, theme.md sets macOS regular controls · a pointer-first menu-bar app matching native Mac control height */
+/* Hallmark · waive 72 · the sidebar's run list truncates with an ellipsis inside its row · the full generator list sits in the row's title, as the meeting list did before */
+/* Hallmark · dismissed F18 · shadcn marks every control data-slot="button"; this app has no image slots, so base.css drops its slot rules */
+/* Tokens come from theme.md; change them there first, then in tokens.css. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./tokens.css";
+@import "./base.css" layer(base);
 
 @custom-variant dark (&:is(.dark *));
 
@@ -16,9 +27,9 @@
 }
 
 @theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-sans: var(--font-body);
   --font-heading: var(--font-sans);
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-mono: var(--font-outlier);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -40,6 +51,7 @@
   --color-local: var(--local);
   --color-cloud: var(--cloud);
   --color-theirs: var(--theirs);
+  --color-field-edge: var(--field-edge);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -57,74 +69,55 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* shadcn's names, pointed at the tokens; .dark swaps the tokens, not these. */
 :root {
   --radius: 0.5rem;
-  --background: #faf9f6;
-  --foreground: #1c1b19;
-  --card: #ffffff;
-  --card-foreground: #1c1b19;
-  --popover: #ffffff;
-  --popover-foreground: #1c1b19;
-  --primary: #2c55c9;
-  --primary-foreground: #ffffff;
-  --secondary: #f2f0eb;
-  --secondary-foreground: #1c1b19;
-  --muted: #f2f0eb;
-  --muted-foreground: #68645d;
-  --accent: #eaeffb;
-  --accent-foreground: #2c55c9;
-  --destructive: #b42318;
-  --border: #e6e2da;
-  --input: #e6e2da;
-  --ring: #2c55c9;
-  --local: #2d7048;
-  --cloud: #a3540a;
-  --theirs: #cfcac0;
-  --sidebar: #f2f0eb;
-  --sidebar-foreground: #1c1b19;
-  --sidebar-primary: #2c55c9;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eaeffb;
-  --sidebar-accent-foreground: #2c55c9;
-  --sidebar-border: #e6e2da;
-  --sidebar-ring: #2c55c9;
-}
-
-.dark {
-  --background: #161514;
-  --foreground: #edeae4;
-  --card: #1f1e1c;
-  --card-foreground: #edeae4;
-  --popover: #1f1e1c;
-  --popover-foreground: #edeae4;
-  --primary: #86a2f2;
-  --primary-foreground: #161514;
-  --secondary: #1b1a18;
-  --secondary-foreground: #edeae4;
-  --muted: #1b1a18;
-  --muted-foreground: #a39e95;
-  --accent: #232a3d;
-  --accent-foreground: #86a2f2;
-  --destructive: #f07a6e;
-  --border: #302e2a;
-  --input: #302e2a;
-  --ring: #86a2f2;
-  --local: #6cc08e;
-  --cloud: #e9a657;
-  --theirs: #45423c;
-  --sidebar: #1b1a18;
-  --sidebar-foreground: #edeae4;
-  --sidebar-primary: #86a2f2;
-  --sidebar-primary-foreground: #161514;
-  --sidebar-accent: #232a3d;
-  --sidebar-accent-foreground: #86a2f2;
-  --sidebar-border: #302e2a;
-  --sidebar-ring: #86a2f2;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper-2);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-paper-2);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-accent);
+  --primary-foreground: var(--color-accent-ink);
+  --secondary: var(--color-paper-3);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-paper-3);
+  --muted-foreground: var(--color-muted);
+  --accent: var(--color-wash);
+  --accent-foreground: var(--color-accent);
+  --destructive: var(--color-error);
+  --border: var(--color-rule);
+  --input: var(--color-field-edge);
+  --field-edge: var(--color-field-edge);
+  --ring: var(--color-focus);
+  --local: var(--color-local);
+  --cloud: var(--color-cloud);
+  --theirs: var(--color-theirs);
+  --sidebar: var(--color-paper-3);
+  --sidebar-foreground: var(--color-ink);
+  --sidebar-primary: var(--color-accent);
+  --sidebar-primary-foreground: var(--color-accent-ink);
+  --sidebar-accent: var(--color-wash);
+  --sidebar-accent-foreground: var(--color-accent);
+  --sidebar-border: var(--color-rule);
+  --sidebar-ring: var(--color-focus);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  /* base.css sets display heads for marketing pages; this app's heads follow theme.md: weight and colour, not size. */
+  h1, h2, h3 {
+    max-width: none;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.33;
+  }
+  h1 {
+    letter-spacing: -0.01em;
+    line-height: 1.25;
   }
   html {
     @apply font-sans;
@@ -138,11 +131,5 @@
   /* Outputs are meant to be selected and copied; chrome is not. */
   .selectable {
     user-select: text;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      transition-duration: 0.01ms !important;
-    }
   }
 }

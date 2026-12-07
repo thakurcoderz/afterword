@@ -1,0 +1,30 @@
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  /* macOS sizes from theme.md: 11 caption, 12 meta, 13 body, 15 section, 20 window title (Tailwind's text-xs and text-sm share these names). */
+  --text-xs: 0.6875rem; --text-meta: 0.75rem; --text-sm: 0.8125rem; --text-md: 0.8125rem; --text-lg: 0.9375rem; --text-xl: 1.25rem;
+  --text-display-s: 1.25rem; --text-display: 1.25rem; --text-section: 0.9375rem; --text-title: 0.8125rem; --text-lead: 0.8125rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-success: oklch(50% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  /* Values from theme.md (the brand); field edge raised to 3:1 for gate 40. */
+  --color-paper: #faf9f6; --color-paper-2: #ffffff; --color-paper-3: #f2f0eb;
+  --color-ink: #1c1b19; --color-ink-2: #1c1b19; --color-muted: #68645d;
+  --color-rule: #e6e2da; --color-field-edge: #8c877e; --color-theirs: #cfcac0;
+  --color-accent: #2c55c9; --color-accent-ink: #ffffff; --color-focus: #2c55c9; --color-wash: #eaeffb;
+  --color-local: #2d7048; --color-cloud: #a3540a; --color-error: #b42318;
+  --color-overlay: rgb(28 27 25 / 0.2);
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; --font-body: var(--font-display); --font-outlier: ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-card: 8px; --radius-pill: 10px; --rule-hair: 1px; --shadow-card: none;
+  --tracking-display: -0.02em;
+}
+
+.dark {
+  --color-paper: #161514; --color-paper-2: #1f1e1c; --color-paper-3: #1b1a18;
+  --color-ink: #edeae4; --color-ink-2: #edeae4; --color-muted: #a39e95;
+  --color-rule: #302e2a; --color-field-edge: #75716a; --color-theirs: #45423c;
+  --color-accent: #86a2f2; --color-accent-ink: #161514; --color-focus: #86a2f2; --color-wash: #232a3d;
+  --color-local: #6cc08e; --color-cloud: #e9a657; --color-error: #f07a6e;
+  --color-overlay: rgb(0 0 0 / 0.45);
+}

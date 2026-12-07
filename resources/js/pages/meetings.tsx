@@ -1,8 +1,9 @@
-import { Play, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
+import { Check, Play, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { ActionItems, type ActionItemsOutput } from "@/components/action-items";
 import { CommandPalette } from "@/components/command-palette";
+import { SheetList, SheetRow, Sheet } from "@/components/sheet";
 import { FollowUpEmail, type EmailOutput } from "@/components/follow-up-email";
 import { PrivacyBadge } from "@/components/privacy-badge";
 import { Summary, type SummaryOutput } from "@/components/summary";
@@ -92,26 +93,30 @@ export default function Meetings({ onSettings }: { onSettings: () => void }) {
     }
   }
 
+  const tools = (
+    <div className="flex gap-0.5">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Refresh meetings"
+        title="Refresh meetings"
+        onClick={refresh}
+        disabled={refreshing}
+      >
+        <RefreshCw className={refreshing ? "animate-spin motion-reduce:animate-none" : undefined} />
+      </Button>
+      <Button variant="ghost" size="icon-sm" aria-label="Settings" onClick={onSettings}>
+        <SettingsIcon />
+      </Button>
+    </div>
+  );
+
   return (
     <div className="flex h-screen">
       <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar max-[759px]:hidden">
         <header className="flex h-12 items-center justify-between px-3">
           <span className="font-semibold">Afterword</span>
-          <div className="flex gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Refresh meetings"
-              title="Refresh meetings"
-              onClick={refresh}
-              disabled={refreshing}
-            >
-              <RefreshCw className={refreshing ? "animate-spin motion-reduce:animate-none" : undefined} />
-            </Button>
-            <Button variant="ghost" size="icon-sm" aria-label="Settings" onClick={onSettings}>
-              <SettingsIcon />
-            </Button>
-          </div>
+          {tools}
         </header>
         <div className="px-2">
           <Button
@@ -146,6 +151,16 @@ export default function Meetings({ onSettings }: { onSettings: () => void }) {
       </aside>
 
       <main className="min-w-0 flex-1 overflow-y-auto">
+        {/* Under 760px the sidebar hides, so its controls move to a top bar; ⌘K reaches every meeting. */}
+        <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3 min-[760px]:hidden">
+          <span className="font-semibold">Afterword</span>
+          <Button variant="outline" size="sm" className="ml-auto text-muted-foreground" onClick={() => setPaletteOpen(true)}>
+            <Search />
+            Search and filter
+            <kbd className="font-sans text-xs text-muted-foreground">⌘K</kbd>
+          </Button>
+          {tools}
+        </header>
         <div className="mx-auto max-w-[720px] px-6 py-6">
           {error && <p className="mb-4 rounded-lg border border-destructive/30 px-3 py-2 text-destructive">{error}</p>}
           {detail ? (
@@ -184,9 +199,16 @@ function MeetingList({ rows, selected, onSelect }: { rows: MeetingRow[]; selecte
               <span className={cn("truncate font-medium", row.id === selected && "text-sidebar-accent-foreground")}>
                 {row.display_title}
               </span>
-              <span className="truncate text-[12px] text-muted-foreground">
-                {time(row.created_at_ms)} · {row.app ?? "Unknown"} · {minutes(row.duration_ms)}
-                {row.generators.length > 0 && ` · ✓ ${row.generators.join(", ")}`}
+              <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                <span className="tabular-nums">{time(row.created_at_ms)}</span>
+                <span className="shrink-0">{row.app ?? "Unknown"}</span>
+                {row.generators.length > 0 && (
+                  <span className="flex min-w-0 items-center gap-1" title={row.generators.join(", ")}>
+                    <Check className="size-3.5 shrink-0" aria-label="Run:" />
+                    <span className="truncate">{row.generators.join(", ")}</span>
+                  </span>
+                )}
+                <span className="ml-auto shrink-0 tabular-nums">{minutes(row.duration_ms)}</span>
               </span>
             </button>
           ))}
@@ -204,27 +226,37 @@ function MeetingView({ detail, model, running, onRun }: { detail: MeetingDetail;
   const email = runs.find((r) => r.generator === "email");
   const worklog = runs.find((r) => r.generator === "worklog");
   const empty = (what: string) => (
-    <p className="rounded-lg bg-muted px-4 py-6 text-center text-muted-foreground">
-      No {what} yet. Run sends the transcript to {model || "the model"}.
-    </p>
+    <Sheet>
+      <SheetList>
+        <SheetRow>
+          <p className="text-muted-foreground">No {what} yet. Run sends the transcript to {model || "the model"}.</p>
+        </SheetRow>
+      </SheetList>
+    </Sheet>
   );
   const isComplete = meeting.status === "complete" && meeting.ended_at_ms !== null;
 
   return (
     <article>
-      <header className="mb-5">
-        <h1 className="selectable text-[20px] leading-tight font-semibold tracking-[-0.01em]">{detail.display_title}</h1>
-        <p className="mt-1 text-[12px] text-muted-foreground">
-          {day(meeting.created_at_ms)} {time(meeting.created_at_ms)} · {meeting.app ?? "Unknown"} · {minutes(meeting.duration_ms)}
-        </p>
-        <div className="mt-3 flex items-center gap-2">
+      <header className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="min-w-0 grow basis-64">
+          <h1 className="selectable text-[20px]">{detail.display_title}</h1>
+          <p className="mt-1 flex flex-wrap gap-x-3 text-[12px] text-muted-foreground">
+            <span className="tabular-nums">
+              {day(meeting.created_at_ms)} {time(meeting.created_at_ms)}
+            </span>
+            <span>{meeting.app ?? "Unknown"}</span>
+            <span className="tabular-nums">{minutes(meeting.duration_ms)}</span>
+          </p>
+        </div>
+        {/* The badge sits beside Run: a cloud model is visible before the transcript leaves. */}
+        <div className="flex items-center gap-2">
+          {model && <PrivacyBadge model={model} />}
           <Button size="sm" onClick={onRun} disabled={running || !isComplete}>
             <Play />
             {running ? "Running…" : runs.length > 0 ? "Run again" : "Run"}
           </Button>
-          {model && <PrivacyBadge model={model} />}
         </div>
-
       </header>
 
       <Tabs defaultValue="summary">
@@ -244,20 +276,22 @@ function MeetingView({ detail, model, running, onRun }: { detail: MeetingDetail;
           {summaryOutput ? (
             <Summary output={summaryOutput} />
           ) : (
-            <div className="rounded-lg bg-muted px-4 py-6 text-center text-muted-foreground">
-              {meeting.notes?.summary && <p className="selectable mb-3 text-foreground">{meeting.notes.summary}</p>}
-              <p>No detailed summary yet. Run sends the transcript to {model || "the model"}.</p>
-            </div>
+            <Sheet>
+              <SheetList>
+                {meeting.notes?.summary && (
+                  <SheetRow>
+                    <p className="max-w-[65ch] leading-[1.6]">{meeting.notes.summary}</p>
+                  </SheetRow>
+                )}
+                <SheetRow>
+                  <p className="text-muted-foreground">No detailed summary yet. Run sends the transcript to {model || "the model"}.</p>
+                </SheetRow>
+              </SheetList>
+            </Sheet>
           )}
         </TabsContent>
         <TabsContent value="actions">
-          {actions ? (
-            <ActionItems output={actions.output as ActionItemsOutput} />
-          ) : (
-            <p className="rounded-lg bg-muted px-4 py-6 text-center text-muted-foreground">
-              No action items yet. Run sends the transcript to {model || "the model"}.
-            </p>
-          )}
+          {actions ? <ActionItems output={actions.output as ActionItemsOutput} /> : empty("action items")}
         </TabsContent>
       </Tabs>
     </article>
