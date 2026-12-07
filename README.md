@@ -1,6 +1,6 @@
 # Afterword
 
-Afterword reads the meetings that Hex records on your Mac and turns each transcript into the things you'd otherwise write by hand:
+Afterword reads the meetings that [Hex](https://anoma.ly/hex) ([source on GitHub](https://github.com/anomalyco/hex)) records on your Mac and turns each transcript into the things you'd otherwise write by hand:
 
 - **Summary**: a title (when Hex only has a Meet code), overview, key points, decisions, open questions and topic sections.
 - **Action items**: split into *mine* and *theirs*, with owners and due dates when they were said.
@@ -20,7 +20,7 @@ It comes as a CLI and a macOS menu-bar app (Tauri + React + shadcn/ui).
 
 ## Requirements
 
-- macOS with Hex installed and some recorded meetings
+- macOS with [Hex](https://anoma.ly/hex) installed, with its meeting recording used at least once (Afterword was built against Hex 3.6.1, manifest `schema_version` 1)
 - Claude Code CLI, logged in (`claude` on your PATH or in `~/.local/bin`)
 - PostgreSQL on `127.0.0.1:5432` with user `postgres` and a database named `afterword` (for example via Burrow: `burrow db create --service postgres afterword`)
 - Rust (edition 2024) and a recent Node.js (developed on Node 24)
