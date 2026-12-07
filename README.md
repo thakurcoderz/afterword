@@ -80,7 +80,7 @@ cargo fmt --all
 
 Tests use fixture meetings and a fake model, so they never call Claude. Code layout and conventions are in [AGENTS.md](AGENTS.md); the visual system is in [theme.md](theme.md).
 
-Every push to a branch other than `main` runs the tests on macOS. Every push to `main` (a merged pull request) builds the app and publishes a [release](https://github.com/thakurcoderz/afterword/releases) with an unsigned Apple Silicon `.dmg`; after installing it, run `xattr -dr com.apple.quarantine /Applications/Afterword.app` once so macOS will open it.
+Every push runs the tests on macOS, on any branch, which covers every pull request. On `main`, once the tests pass, the app is built and published as a [release](https://github.com/thakurcoderz/afterword/releases) with an unsigned Apple Silicon `.dmg`; after installing it, run `xattr -dr com.apple.quarantine /Applications/Afterword.app` once so macOS will open it.
 
 ## License
 
