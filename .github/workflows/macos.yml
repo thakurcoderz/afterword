@@ -1,16 +1,16 @@
 name: macOS
 
+# Branches run the tests; main only builds and releases, since it only changes by merging a tested branch.
 on:
-  pull_request:
   push:
-    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
+    if: github.ref != 'refs/heads/main'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -43,7 +43,7 @@ jobs:
       - run: cargo test --workspace
 
   build:
-    needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-latest
     permissions:
       contents: write
@@ -59,18 +59,13 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: npm ci
 
-      # Pull requests only build; each push to main publishes a release tagged with the run number.
+      # Each push to main publishes a release tagged with the run number.
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.event_name == 'push' && format('v__VERSION__-build.{0}', github.run_number) || '' }}
-          releaseName: ${{ github.event_name == 'push' && format('Afterword v__VERSION__ (build {0})', github.run_number) || '' }}
+          tagName: v__VERSION__-build.${{ github.run_number }}
+          releaseName: Afterword v__VERSION__ (build ${{ github.run_number }})
           releaseBody: 'Unsigned Apple Silicon build. After moving Afterword.app to /Applications, run `xattr -dr com.apple.quarantine /Applications/Afterword.app` once, or macOS will refuse to open it.'
           args: --bundles app,dmg
 
-      - if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: Afterword-macos
-          path: target/release/bundle/dmg/*.dmg
