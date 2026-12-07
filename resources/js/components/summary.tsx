@@ -1,6 +1,5 @@
 import { CopyButton } from "@/components/copy-button";
-import { TimestampChip } from "@/components/timestamp-chip";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SheetHead, SheetList, SheetRow, Sheet } from "@/components/sheet";
 import { clock } from "@/lib/format";
 
 type Point = { text: string; start_ms: number };
@@ -14,74 +13,61 @@ export type SummaryOutput = {
 };
 
 export function Summary({ output }: { output: SummaryOutput }) {
+  const sections = output.sections ?? [];
   return (
-    <div className="flex flex-col gap-4">
-      <Card className="gap-0 py-0">
-        <CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
-          <CardTitle className="text-base font-semibold">Overview</CardTitle>
-          <CardAction>
-            <CopyButton text={asText(output)} label="Copy summary" />
-          </CardAction>
-        </CardHeader>
-        <CardContent className="selectable px-4 py-3">
-          <p>{output.overview}</p>
-        </CardContent>
-      </Card>
+    <Sheet>
+      <SheetHead title="Overview">
+        <CopyButton text={asText(output)} label="Copy summary" />
+      </SheetHead>
+      <SheetList>
+        <SheetRow>
+          <p className="max-w-[65ch] leading-[1.6]">{output.overview}</p>
+        </SheetRow>
+      </SheetList>
 
-      <PointsCard title="Key points" points={output.key_points} />
-      <PointsCard title="Decisions" points={output.decisions} />
-      <PointsCard title="Open questions" points={output.open_questions} />
+      <PointsSection title="Key points" points={output.key_points} />
+      <PointsSection title="Decisions" points={output.decisions} />
+      <PointsSection title="Open questions" points={output.open_questions} />
 
-      {(output.sections ?? []).length > 0 && (
-        <Card className="gap-0 py-0">
-          <CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
-            <CardTitle className="text-base font-semibold">Discussion</CardTitle>
-            <CardAction>
-              <CopyButton text={output.sections!.flatMap((s) => pointsText(s.heading, s.points)).join("\n").trim()} />
-            </CardAction>
-          </CardHeader>
-          <CardContent className="px-0">
-            {output.sections!.map((section) => (
-              <section key={section.heading}>
-                <h3 className="px-4 pt-3 pb-1 font-semibold">{section.heading}</h3>
-                <PointList points={section.points} />
-              </section>
-            ))}
-          </CardContent>
-        </Card>
+      {sections.length > 0 && (
+        <section>
+          <SheetHead title="Discussion">
+            <CopyButton quiet text={sections.flatMap((s) => pointsText(s.heading, s.points)).join("\n").trim()} />
+          </SheetHead>
+          {sections.map((section) => (
+            <section key={section.heading}>
+              <SheetHead title={section.heading} level={3} />
+              <PointList points={section.points} />
+            </section>
+          ))}
+        </section>
       )}
-    </div>
+    </Sheet>
   );
 }
 
-function PointsCard({ title, points }: { title: string; points?: Point[] }) {
+function PointsSection({ title, points }: { title: string; points?: Point[] }) {
   if (!points || points.length === 0) return null;
 
   return (
-    <Card className="gap-0 py-0">
-      <CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
-        <CardTitle className="text-base font-semibold">{title}</CardTitle>
-        <CardAction>
-          <CopyButton text={pointsText(title, points).join("\n").trim()} />
-        </CardAction>
-      </CardHeader>
-      <CardContent className="px-0">
-        <PointList points={points} />
-      </CardContent>
-    </Card>
+    <section>
+      <SheetHead title={title}>
+        <CopyButton quiet text={pointsText(title, points).join("\n").trim()} />
+      </SheetHead>
+      <PointList points={points} />
+    </section>
   );
 }
 
 function PointList({ points }: { points: Point[] }) {
   return (
-    <ul className="selectable divide-y">
+    <SheetList>
       {points.map((point) => (
-        <li key={`${point.start_ms}-${point.text}`} className="flex items-baseline gap-1.5 px-4 py-2.5">
-          <TimestampChip ms={point.start_ms} />
+        <SheetRow key={`${point.start_ms}-${point.text}`} ms={point.start_ms}>
           <p>{point.text}</p>
-        </li>
+        </SheetRow>
       ))}
-    </ul>
+    </SheetList>
   );
 }
 

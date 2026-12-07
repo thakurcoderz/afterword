@@ -3,7 +3,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+/** Section copies are ghost so the sheet's one outlined copy (the whole output) stays the loudest. */
+export function CopyButton({ text, label = "Copy", quiet = false }: { text: string; label?: string; quiet?: boolean }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -13,7 +14,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   }
 
   return (
-    <Button variant="outline" size="sm" onClick={copy}>
+    <Button variant={quiet ? "ghost" : "outline"} size="sm" onClick={copy} className={quiet ? "text-muted-foreground" : undefined}>
       {copied ? <Check /> : <Copy />}
       {copied ? "Copied" : label}
     </Button>
