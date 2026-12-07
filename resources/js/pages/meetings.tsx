@@ -1,4 +1,4 @@
-import { Play, Search, Settings as SettingsIcon, X } from "lucide-react";
+import { Play, RefreshCw, Search, Settings as SettingsIcon, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { ActionItems, type ActionItemsOutput } from "@/components/action-items";
@@ -26,6 +26,7 @@ export default function Meetings({ onSettings }: { onSettings: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>(noFilter);
+  const [refreshing, setRefreshing] = useState(false);
   const visibleRows = useMemo(() => rows.filter((row) => matches(filter, row)), [rows, filter]);
 
   useEffect(() => {
@@ -60,6 +61,22 @@ export default function Meetings({ onSettings }: { onSettings: () => void }) {
     meetings.show(selected).then(setDetail, setError);
   }, [selected]);
 
+  // Re-reads Hex's folder: picks up new calls, and live calls that have since finished.
+  async function refresh() {
+    setRefreshing(true);
+    setError(null);
+    try {
+      const list = await meetings.index();
+      setRows(list);
+      setSelected((current) => current ?? list[0]?.id ?? null);
+      if (selected) setDetail(await meetings.show(selected));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   async function run() {
     if (!selected) return;
     setRunning(true);
@@ -80,9 +97,21 @@ export default function Meetings({ onSettings }: { onSettings: () => void }) {
       <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar max-[759px]:hidden">
         <header className="flex h-12 items-center justify-between px-3">
           <span className="font-semibold">Afterword</span>
-          <Button variant="ghost" size="icon-sm" aria-label="Settings" onClick={onSettings}>
-            <SettingsIcon />
-          </Button>
+          <div className="flex gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Refresh meetings"
+              title="Refresh meetings"
+              onClick={refresh}
+              disabled={refreshing}
+            >
+              <RefreshCw className={refreshing ? "animate-spin motion-reduce:animate-none" : undefined} />
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Settings" onClick={onSettings}>
+              <SettingsIcon />
+            </Button>
+          </div>
         </header>
         <div className="px-2">
           <Button
