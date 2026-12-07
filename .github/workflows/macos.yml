@@ -1,0 +1,72 @@
+name: macOS
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+
+      # Tests expect the same local Postgres the app uses: user postgres, no password.
+      - name: Start Postgres
+        run: |
+          brew install postgresql@17
+          brew services start postgresql@17
+          export PATH="$(brew --prefix postgresql@17)/bin:$PATH"
+          until pg_isready -h 127.0.0.1; do sleep 1; done
+          createuser -h 127.0.0.1 -s postgres
+          createdb -h 127.0.0.1 -U postgres afterword_testing
+
+      - run: npm ci
+      # Builds dist/, which the Tauri crate embeds at compile time.
+      - run: npm run build
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  build:
+    needs: test
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+
+      # Pull requests only build; each push to main publishes a release tagged with the run number.
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.event_name == 'push' && format('v__VERSION__-build.{0}', github.run_number) || '' }}
+          releaseName: ${{ github.event_name == 'push' && format('Afterword v__VERSION__ (build {0})', github.run_number) || '' }}
+          releaseBody: 'Unsigned Apple Silicon build. After moving Afterword.app to /Applications, run `xattr -dr com.apple.quarantine /Applications/Afterword.app` once, or macOS will refuse to open it.'
+          args: --bundles app,dmg
+
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Afterword-macos
+          path: target/release/bundle/dmg/*.dmg
