@@ -16,7 +16,7 @@ pub async fn handle<M: ModelClient>(
     let (meeting, results) = run_meeting(app, id, generator_ids, model, force).await?;
 
     writeln!(out, "{}\n", meeting.title).map_err(Error::io("stdout"))?;
-    for (generator, result) in app.generators(generator_ids)?.into_iter().zip(results) {
+    for (generator, result) in app.generators_to_run(generator_ids).await?.into_iter().zip(results) {
         let note = if result.generated {
             "generated"
         } else {

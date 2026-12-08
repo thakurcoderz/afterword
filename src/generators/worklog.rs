@@ -11,6 +11,10 @@ impl Generator for Worklog {
         "worklog"
     }
 
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn system_prompt(&self) -> &'static str {
         "You write a daily worklog entry for the person who recorded a meeting (\"You\"): a note they will read \
 later to remember what happened and what they did.

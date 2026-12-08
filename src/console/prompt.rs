@@ -9,25 +9,23 @@ pub async fn handle<M>(
     generator_id: &str,
     set: Option<&Path>,
     reset: bool,
+    enabled: Option<bool>,
     out: &mut impl Write,
 ) -> Result<()> {
+    if let Some(enabled) = enabled {
+        app.save_enabled(generator_id, enabled).await?;
+    }
     let setting = match (set, reset) {
         (Some(path), _) => app.save_prompt(generator_id, Some(&read_prompt(path)?)).await?,
         (None, true) => app.save_prompt(generator_id, None).await?,
-        (None, false) => {
-            let generator = app.generators(&[generator_id.to_owned()])?[0];
-            app.prompt_settings()
-                .await?
-                .into_iter()
-                .find(|p| p.generator == generator.id())
-                .expect("registered")
-        }
+        (None, false) => app.prompt_setting_for(generator_id).await?,
     };
 
     let source = if setting.is_custom { "custom" } else { "built-in" };
+    let state = if setting.enabled { "enabled" } else { "disabled" };
     writeln!(
         out,
-        "# {} system prompt ({source})\n\n{}",
+        "# {} system prompt ({source}, {state})\n\n{}",
         setting.generator, setting.prompt
     )
     .map_err(Error::io("stdout"))

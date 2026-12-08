@@ -93,8 +93,8 @@ async fn an_unchanged_transcript_is_not_sent_to_the_model_again(db: PgPool) {
     run(&app, &["1800000000000-11111", "--force"]).await.unwrap();
 
     assert!(second.contains("already ran on this transcript"), "{second}");
-    // Four generators, run twice (the middle run reused every output).
-    assert_eq!(app.model.prompts.lock().unwrap().len(), 8);
+    // Summary and action items (the default), run twice (the middle run reused every output).
+    assert_eq!(app.model.prompts.lock().unwrap().len(), 4);
 }
 
 #[sqlx::test(migrations = "database/migrations")]
@@ -152,7 +152,9 @@ async fn the_email_and_worklog_are_written_from_the_summary_not_the_transcript(d
     let out = tempfile::tempdir().unwrap();
     let app = testing::create(db, &testing::fixtures("meetings"), out.path(), reply());
 
-    let printed = run(&app, &["1800000000000-11111"]).await.unwrap();
+    let printed = run(&app, &["1800000000000-11111", "--gen", "summary,actions,email,worklog"])
+        .await
+        .unwrap();
 
     assert!(
         printed.contains("Subject: Recap: invoice report\n\nHi all,"),
@@ -182,4 +184,28 @@ async fn without_a_summary_the_email_falls_back_to_the_transcript(db: PgPool) {
     let (_, prompt) = app.model.prompts.lock().unwrap()[0].clone();
     assert!(prompt.contains("Transcript:\n[00:00 @0] Them:"), "{prompt}");
     assert!(!prompt.contains("Summary:"), "{prompt}");
+}
+
+#[sqlx::test(migrations = "database/migrations")]
+async fn a_plain_run_covers_only_the_enabled_generators(db: PgPool) {
+    let out = tempfile::tempdir().unwrap();
+    let app = testing::create(db, &testing::fixtures("meetings"), out.path(), reply());
+    let ran = |printed: &str| -> Vec<String> {
+        printed
+            .lines()
+            .filter_map(|l| l.strip_prefix("## "))
+            .map(|l| l.split_whitespace().next().unwrap().to_owned())
+            .collect()
+    };
+    let first = run(&app, &["1800000000000-11111"]).await.unwrap();
+    for args in [
+        ["afterword", "prompt", "email", "--enable"],
+        ["afterword", "prompt", "actions", "--disable"],
+    ] {
+        dispatch(&app, Cli::parse_from(args), &mut Vec::new()).await.unwrap();
+    }
+    let second = run(&app, &["1800000000000-11111"]).await.unwrap();
+
+    assert_eq!(ran(&first), ["summary", "actions"]);
+    assert_eq!(ran(&second), ["summary", "email"]);
 }

@@ -25,12 +25,17 @@ async fn a_custom_prompt_is_used_until_it_is_reset(db: PgPool) {
     let file = out.path().join("prompt.txt");
     std::fs::write(&file, "  Only list tasks for the backend team.\n").unwrap();
 
-    assert!(cli(&app, &["prompt", "actions"]).await.unwrap().contains("(built-in)"));
+    assert!(
+        cli(&app, &["prompt", "actions"])
+            .await
+            .unwrap()
+            .contains("(built-in, enabled)")
+    );
     let shown = cli(&app, &["prompt", "actions", "--set", file.to_str().unwrap()])
         .await
         .unwrap();
     assert!(
-        shown.contains("(custom)\n\nOnly list tasks for the backend team."),
+        shown.contains("(custom, enabled)\n\nOnly list tasks for the backend team."),
         "{shown}"
     );
     assert_eq!(

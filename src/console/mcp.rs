@@ -74,7 +74,7 @@ fn tools() -> Value {
     let id = json!({ "type": "string", "description": "Meeting id from list_meetings" });
     let generators = json!({
         "type": "array", "items": { "type": "string" },
-        "description": "Generator ids (summary, actions, email, worklog); all when omitted"
+        "description": "Generator ids (summary, actions, email, worklog); when omitted, meeting_outputs shows all and run_generators runs the ones enabled in settings"
     });
     json!([
         {

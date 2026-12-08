@@ -10,6 +10,8 @@ pub struct PromptSetting {
     pub prompt: String,
     pub built_in: &'static str,
     pub is_custom: bool,
+    /// Whether a run without named generators includes this one.
+    pub enabled: bool,
 }
 
 /// User preferences that outlive one command, shared by the CLI and (later) the menu-bar app.
@@ -24,6 +26,11 @@ impl Setting {
     /// Key for a generator's custom system prompt; absent means the built-in one.
     pub fn prompt_key(generator: &str) -> String {
         format!("prompt.{generator}")
+    }
+
+    /// Key for whether a generator runs by default ("true"/"false"); absent means its built-in default.
+    pub fn enabled_key(generator: &str) -> String {
+        format!("enabled.{generator}")
     }
 
     pub async fn get(db: &PgPool, key: &str) -> Result<Option<String>> {

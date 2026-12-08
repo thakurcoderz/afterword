@@ -1,6 +1,7 @@
 name: macOS
 
-# Every branch (and so every pull request) runs the tests; main also builds and releases once they pass.
+# Every branch (and so every pull request) runs the tests. On main, once they pass, a version that has
+# no release yet (src-tauri/tauri.conf.json) is built and released as v<version>: bump it to ship.
 on:
   push:
 
@@ -51,21 +52,39 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+
+      - name: Is this version already released?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "v$version is already released; bump the version in src-tauri/tauri.conf.json to ship a new one."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.version.outputs.release == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: npm ci
+      - if: steps.version.outputs.release == 'true'
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - if: steps.version.outputs.release == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - if: steps.version.outputs.release == 'true'
+        run: npm ci
 
-      # Each push to main publishes a release tagged with the run number.
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
+      - if: steps.version.outputs.release == 'true'
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__-build.${{ github.run_number }}
-          releaseName: Afterword v__VERSION__ (build ${{ github.run_number }})
+          tagName: v__VERSION__
+          releaseName: Afterword v__VERSION__
           releaseBody: 'Unsigned Apple Silicon build. After moving Afterword.app to /Applications, run `xattr -dr com.apple.quarantine /Applications/Afterword.app` once, or macOS will refuse to open it.'
           args: --bundles app,dmg
 

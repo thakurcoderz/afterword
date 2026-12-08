@@ -29,16 +29,17 @@ It comes as a CLI and a macOS menu-bar app (Tauri + React + shadcn/ui).
 
 ```sh
 cargo run -- list                                  # meetings, newest first, with what already ran
-cargo run -- run <meeting-id>                      # all generators
+cargo run -- run <meeting-id>                      # the enabled generators (summary, actions by default)
 cargo run -- run <meeting-id> --gen summary,actions
 cargo run -- run <meeting-id> --model claude-sonnet-5-5 --force
 cargo run -- model                                 # show the default model
 cargo run -- model claude-sonnet-5-5               # save a new default
 cargo run -- prompt actions                        # show a generator's system prompt
 cargo run -- prompt actions --set my-prompt.txt    # replace it (--reset to go back)
+cargo run -- prompt email --enable                 # include it in plain runs (--disable to leave it out)
 ```
 
-A generator doesn't run again when the same model already ran it on the same transcript; use `--force` to redo it.
+Email and worklog are off by default: switch them on in Settings → Prompts or with `prompt <gen> --enable`, or name them with `--gen`. A generator doesn't run again when the same model already ran it on the same transcript; use `--force` to redo it.
 
 ## Menu-bar app
 
@@ -144,7 +145,7 @@ cargo fmt --all
 
 Tests use fixture meetings and a fake model, so they never call Claude. Code layout and conventions are in [AGENTS.md](AGENTS.md); the visual system is in [theme.md](theme.md).
 
-Every push runs the tests on macOS, on any branch, which covers every pull request. On `main`, once the tests pass, the app is built and published as a [release](https://github.com/thakurcoderz/afterword/releases) with an unsigned Apple Silicon `.dmg`; after installing it, run `xattr -dr com.apple.quarantine /Applications/Afterword.app` once so macOS will open it.
+Every push runs the tests on macOS, on any branch, which covers every pull request. On `main`, once the tests pass, a version that has no release yet is built and published as `v<version>` in [releases](https://github.com/thakurcoderz/afterword/releases), with an unsigned Apple Silicon `.dmg`. To ship, bump the version in `src-tauri/tauri.conf.json`, `package.json` and both `Cargo.toml` files in the pull request; merges that keep the version only run the tests. After installing, run `xattr -dr com.apple.quarantine /Applications/Afterword.app` once so macOS will open it.
 
 ## License
 
