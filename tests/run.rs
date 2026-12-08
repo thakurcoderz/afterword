@@ -44,12 +44,12 @@ async fn running_action_items_writes_the_file_and_records_the_run(db: PgPool) {
     let file: Value =
         serde_json::from_slice(&std::fs::read(out.path().join("1800000000000-11111/actions.json")).unwrap()).unwrap();
     assert_eq!(file["mine"][0]["text"], "Send the invoice report");
-    let stored = GeneratorRun::find(&db, "1800000000000-11111", "actions")
+    let stored = GeneratorRun::find(&app.db, "1800000000000-11111", "actions")
         .await
         .unwrap()
         .unwrap();
     assert_eq!(stored.model, "claude-haiku-5-5");
-    assert_eq!(stored.output.0, file);
+    assert_eq!(stored.output, file);
 }
 
 #[sqlx::test(migrations = "database/migrations")]

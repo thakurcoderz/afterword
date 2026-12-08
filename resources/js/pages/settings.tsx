@@ -1,12 +1,16 @@
-import { ArrowLeft, BookOpen, Check, Cpu, FileText, Plug } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Cpu, FileText, FolderOpen, Plug, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import * as configHandlers from "@/handlers/config";
+import type { ConfigEntry } from "@/handlers/config";
 import * as mcp from "@/handlers/mcp";
 import * as models from "@/handlers/models";
 import type { McpSetup } from "@/handlers/mcp";
@@ -22,6 +26,7 @@ const LABELS: Record<string, string> = { summary: "Summary", actions: "Action it
 const SECTIONS = [
   { id: "model", label: "Model", icon: Cpu },
   { id: "prompts", label: "Prompts", icon: FileText },
+  { id: "configuration", label: "Configuration", icon: SlidersHorizontal },
   { id: "mcp", label: "MCP", icon: Plug },
   { id: "docs", label: "Docs", icon: BookOpen },
 ] as const;
@@ -87,6 +92,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             </Pane>
           )}
 
+          {section === "configuration" && <ConfigPane onError={setError} />}
           {section === "mcp" && <McpPane onError={setError} />}
           {section === "docs" && <DocsPane />}
         </div>
@@ -160,6 +166,154 @@ function ModelPane({ data, onChange, onError }: { data: SettingsData; onChange: 
         {cli(current).label} sends the transcript to {cli(current).vendor}. It uses your own sign-in to that CLI.
       </p>
     </Pane>
+  );
+}
+
+const CONFIG: { key: string; label: string; hint: string; pick?: "folder" | "file"; placeholder?: string }[] = [
+  {
+    key: "database_url",
+    label: "Database",
+    hint: "Where outputs and settings are stored. Leave empty for a local SQLite file; or a Postgres URL.",
+    placeholder: "postgres://user:password@127.0.0.1:5432/afterword",
+  },
+  { key: "hex_dir", label: "Hex meetings folder", hint: "Where Hex records meetings. Afterword only reads it.", pick: "folder" },
+  { key: "output_dir", label: "Output folder", hint: "Where each meeting's JSON outputs are written.", pick: "folder" },
+  { key: "claude_bin", label: "Claude Code CLI", hint: "The claude executable.", pick: "file" },
+  { key: "codex_bin", label: "Codex CLI", hint: "The codex executable.", pick: "file" },
+  { key: "agy_bin", label: "Antigravity CLI", hint: "The agy executable.", pick: "file" },
+  { key: "grok_bin", label: "Grok CLI", hint: "The grok executable.", pick: "file" },
+];
+
+const ENV_VARS: Record<string, string> = {
+  database_url: "AFTERWORD_DATABASE_URL",
+  hex_dir: "AFTERWORD_HEX_DIR",
+  output_dir: "AFTERWORD_OUTPUT_DIR",
+  claude_bin: "AFTERWORD_CLAUDE_BIN",
+  codex_bin: "AFTERWORD_CODEX_BIN",
+  agy_bin: "AFTERWORD_AGY_BIN",
+  grok_bin: "AFTERWORD_GROK_BIN",
+};
+
+function ConfigPane({ onError }: { onError: (e: string) => void }) {
+  const [entries, setEntries] = useState<ConfigEntry[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    configHandlers.show().then(setEntries, (e) => onError(String(e)));
+  }, [onError]);
+
+  async function save(key: string, value: string) {
+    setBusy(key);
+    try {
+      setEntries(await configHandlers.update({ key, value }));
+    } catch (e) {
+      onError(String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!entries) return null;
+  const pending = entries.some((e) => e.pending !== null);
+
+  return (
+    <Pane title="Configuration">
+      <p className="mb-4 text-muted-foreground">
+        Each value starts at its default. Changes are checked, saved to ~/Library/Application Support/afterword/config.json, and
+        used after a restart.
+      </p>
+      {pending && (
+        <div className="mb-6 flex items-center gap-3 rounded-lg border bg-card px-3 py-2">
+          <p className="mr-auto">Restart Afterword to use the new configuration.</p>
+          <Button size="sm" onClick={() => configHandlers.restart()}>
+            <RotateCcw />
+            Restart now
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-col gap-6">
+        {CONFIG.map((c) => {
+          const entry = entries.find((e) => e.key === c.key);
+          return entry && <ConfigField key={c.key} field={c} entry={entry} busy={busy === c.key} onSave={(v) => save(c.key, v)} />;
+        })}
+      </div>
+    </Pane>
+  );
+}
+
+function ConfigField({
+  field,
+  entry,
+  busy,
+  onSave,
+}: {
+  field: (typeof CONFIG)[number];
+  entry: ConfigEntry;
+  busy: boolean;
+  onSave: (value: string) => void;
+}) {
+  // A hidden password can't be edited in place, so a database URL is always typed fresh.
+  const editable = (v: string) => (v.includes("•••") ? "" : v);
+  const [draft, setDraft] = useState(editable(entry.pending ?? entry.value));
+  useEffect(() => setDraft(editable(entry.pending ?? entry.value)), [entry.pending, entry.value]);
+  const locked = entry.source === "env";
+  const id = `config-${field.key}`;
+
+  async function pick() {
+    const chosen = await openDialog({ directory: field.pick === "folder", multiple: false, defaultPath: entry.value });
+    if (typeof chosen === "string") onSave(chosen);
+  }
+
+  return (
+    <div>
+      <div className="mb-1 flex items-baseline gap-2">
+        <label className="font-medium" htmlFor={id}>
+          {field.label}
+        </label>
+        <span className="text-[12px] text-muted-foreground">
+          {locked ? `Set by ${ENV_VARS[field.key]}` : entry.source === "saved" ? "Custom" : "Default"}
+        </span>
+      </div>
+      <p className="mb-1.5 text-[12px] text-muted-foreground">{field.hint}</p>
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          value={draft}
+          placeholder={field.placeholder ?? entry.default}
+          disabled={locked || busy}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && onSave(draft)}
+          className="selectable h-7 font-mono text-[12px]"
+        />
+        {field.pick && (
+          <Button variant="outline" size="sm" disabled={locked || busy} onClick={pick}>
+            <FolderOpen />
+            Choose…
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={locked || busy || draft.trim() === editable(entry.pending ?? entry.value)}
+          onClick={() => onSave(draft)}
+        >
+          {busy ? "Checking…" : "Save"}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={locked || busy || entry.source !== "saved"}
+          onClick={() => onSave("")}
+          title={`Default: ${entry.default}`}
+        >
+          Reset
+        </Button>
+      </div>
+      <p className="mt-1 truncate font-mono text-[11.5px] text-muted-foreground" title={entry.value}>
+        In use: {entry.value}
+        {entry.pending && <span className="text-primary"> → after restart: {entry.pending}</span>}
+      </p>
+    </div>
   );
 }
 
@@ -295,7 +449,7 @@ afterword mcp                                  # MCP server over stdio`;
 const ENV = [
   ["AFTERWORD_HEX_DIR", "~/Library/Application Support/hex/meetings"],
   ["AFTERWORD_OUTPUT_DIR", "~/Library/Application Support/afterword"],
-  ["AFTERWORD_DATABASE_URL", "postgres://postgres@127.0.0.1:5432/afterword"],
+  ["AFTERWORD_DATABASE_URL", "a local SQLite file, or a postgres:// URL"],
   ["AFTERWORD_MODEL", "claude-haiku-5-5, until a model is saved here"],
   ["AFTERWORD_CLAUDE_BIN, _CODEX_BIN, _AGY_BIN, _GROK_BIN", "each CLI on PATH, then ~/.local/bin, /opt/homebrew/bin, /usr/local/bin"],
 ];
@@ -320,7 +474,7 @@ function DocsPane() {
           <h3>Privacy</h3>
           <ul className="list-disc pl-5">
             <li>Hex's folder is only ever read. Nothing there is written, moved or deleted.</li>
-            <li>Outputs stay on this Mac: JSON files in ~/Library/Application Support/afterword and a local Postgres database.</li>
+            <li>Outputs stay where Configuration points: JSON files in the output folder, and a local SQLite file or your Postgres.</li>
             <li className="text-cloud">Running a generator sends that meeting's transcript to the vendor of the CLI picked in Model (Anthropic, OpenAI, Google or xAI). Nothing is sent until you press Run.</li>
             <li>The email and worklog are written from the stored summary and action items, so they don't send the transcript again.</li>
             <li>Run uses the generators switched on in Prompts: Summary and Action items by default.</li>
@@ -337,7 +491,7 @@ function DocsPane() {
         <section>
           <h3>Configuration</h3>
           <p className="text-muted-foreground">
-            Environment variables for the CLI and the MCP server. An app opened from Finder doesn't see them.
+            Set these in Configuration. An environment variable overrides both; an app opened from Finder doesn't see them.
           </p>
           <dl className="flex flex-col gap-2">
             {ENV.map(([name, value]) => (

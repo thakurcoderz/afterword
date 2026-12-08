@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::Value;
-use sqlx::PgPool;
+use sqlx::{AnyPool, ConnectOptions, PgPool};
 
 use crate::config::Config;
 use crate::services::ModelClient;
@@ -24,11 +24,23 @@ impl ModelClient for FakeModel {
     }
 }
 
+/// On the throwaway Postgres database `sqlx::test` made, reached through the Any driver like the real app.
 pub fn create(db: PgPool, hex_dir: &Path, output_dir: &Path, reply: Value) -> App<FakeModel> {
+    create_on(any_pool(&db), hex_dir, output_dir, reply)
+}
+
+/// The same Postgres test database as an Any pool, connecting lazily so it opens on whichever runtime uses it.
+pub fn any_pool(db: &PgPool) -> AnyPool {
+    sqlx::any::install_default_drivers();
+    AnyPool::connect_lazy(db.connect_options().to_url_lossy().as_str()).expect("test database url")
+}
+
+pub fn create_on(db: AnyPool, hex_dir: &Path, output_dir: &Path, reply: Value) -> App<FakeModel> {
     let config = Config {
         hex_dir: hex_dir.into(),
         output_dir: output_dir.into(),
         database_url: String::new(),
+        config_file: output_dir.join("config.json"),
         claude_bin: "claude".into(),
         codex_bin: "codex".into(),
         agy_bin: "agy".into(),

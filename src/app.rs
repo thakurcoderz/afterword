@@ -1,4 +1,4 @@
-use sqlx::PgPool;
+use sqlx::AnyPool;
 use sqlx::migrate::Migrator;
 
 use crate::config::Config;
@@ -8,16 +8,17 @@ use crate::services::{AgentCli, ModelClient};
 use crate::support::{Error, Result};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("database/migrations");
+pub static SQLITE_MIGRATOR: Migrator = sqlx::migrate!("database/migrations-sqlite");
 
 pub struct App<M> {
     pub config: Config,
-    pub db: PgPool,
+    pub db: AnyPool,
     pub model: M,
     pub generators: Vec<Box<dyn Generator>>,
 }
 
 /// The one place generators are registered; tests build the same app with a fake model.
-pub fn configure<M: ModelClient>(config: Config, db: PgPool, model: M) -> App<M> {
+pub fn configure<M: ModelClient>(config: Config, db: AnyPool, model: M) -> App<M> {
     App {
         config,
         db,
@@ -32,9 +33,23 @@ pub fn configure<M: ModelClient>(config: Config, db: PgPool, model: M) -> App<M>
     }
 }
 
+/// Connects to Postgres (`postgres://…`) or SQLite (`sqlite://…`) and brings its tables up to date.
+pub async fn open_database(url: &str) -> Result<AnyPool> {
+    let is_sqlite = url.starts_with("sqlite:");
+    if !is_sqlite && !url.starts_with("postgres://") && !url.starts_with("postgresql://") {
+        return Err(Error::UnsupportedDatabase(
+            url.split(':').next().unwrap_or_default().to_owned(),
+        ));
+    }
+    sqlx::any::install_default_drivers();
+    let db = AnyPool::connect(url).await?;
+    let migrator = if is_sqlite { &SQLITE_MIGRATOR } else { &MIGRATOR };
+    migrator.run(&db).await?;
+    Ok(db)
+}
+
 pub async fn connect(config: Config) -> Result<App<AgentCli>> {
-    let db = PgPool::connect(&config.database_url).await?;
-    MIGRATOR.run(&db).await?;
+    let db = open_database(&config.database_url).await?;
 
     let model = AgentCli::new(&config);
     Ok(configure(config, db, model))

@@ -98,3 +98,38 @@ async fn models_are_listed_per_cli_with_its_own_default_first(db: PgPool) {
     assert_eq!(claude, json!(["claude", "haiku", "sonnet", "opus"]));
     assert_eq!(unknown, json!("unknown CLI \"gemini\""));
 }
+
+#[sqlx::test(migrations = "../database/migrations")]
+async fn configuration_is_checked_saved_for_the_next_start_and_resettable(db: PgPool) {
+    let out = tempfile::tempdir().unwrap();
+    let app = app(db, &out);
+    let entry = |entries: &Value, key: &str| {
+        entries
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["key"] == key)
+            .unwrap()
+            .clone()
+    };
+    let update = |key: &str, value: &str| {
+        app.invoke::<Value>("config_update", json!({ "input": { "key": key, "value": value } }))
+    };
+    let sqlite = format!("sqlite://{}?mode=rwc", out.path().join("next.db").display());
+
+    let missing_folder = update("hex_dir", "/no/such/folder").unwrap_err();
+    let bad_database = update("database_url", "mysql://root@localhost/x").unwrap_err();
+    let saved = update("database_url", &sqlite).unwrap();
+    let reset = update("database_url", "").unwrap();
+
+    assert_eq!(missing_folder, json!("/no/such/folder is not a folder"));
+    assert!(
+        bad_database.as_str().unwrap().contains("unsupported database"),
+        "{bad_database}"
+    );
+    // Checking the URL created the SQLite file and its tables; the app keeps its database until restarted.
+    assert!(out.path().join("next.db").is_file());
+    assert_eq!(entry(&saved, "database_url")["source"], "saved");
+    assert_eq!(entry(&saved, "database_url")["pending"], json!(sqlite));
+    assert_eq!(entry(&reset, "database_url")["source"], "default");
+}

@@ -14,7 +14,7 @@ It comes as a CLI and a macOS menu-bar app (Tauri + React + shadcn/ui).
 ## Privacy
 
 - Hex's folder (`~/Library/Application Support/hex/meetings`) is only ever **read**. Nothing there is written, moved or deleted.
-- Outputs stay on your Mac: JSON files in `~/Library/Application Support/afterword/<meeting-id>/` and a local Postgres database.
+- Outputs stay on your Mac: JSON files in `~/Library/Application Support/afterword/<meeting-id>/` and a database: a local SQLite file by default, or the Postgres you configure.
 - **Running a generator sends that meeting's transcript to the cloud** through the agent CLI picked in Settings → Model: Claude Code (Anthropic), Codex (OpenAI), Antigravity `agy` (Google) or Grok (xAI). Nothing is sent until you press **Run** or run `afterword run`. The app shows a "Cloud · model" badge wherever a run can happen.
 - The summary and action items each send the transcript. The email and worklog are written from those stored outputs when they exist, so they don't send it again.
 
@@ -22,7 +22,7 @@ It comes as a CLI and a macOS menu-bar app (Tauri + React + shadcn/ui).
 
 - macOS with [Hex](https://anoma.ly/hex) installed, with its meeting recording used at least once (Afterword was built against Hex 3.6.1, manifest `schema_version` 1)
 - At least one agent CLI, signed in: `claude`, `codex`, `agy` or `grok` (on your PATH or in `~/.local/bin`)
-- PostgreSQL on `127.0.0.1:5432` with user `postgres` and a database named `afterword` (for example via Burrow: `burrow db create --service postgres afterword`)
+- Optional: PostgreSQL, if you'd rather not use the built-in SQLite file (set its URL in Settings → Configuration). Tests need one on `127.0.0.1:5432` with user `postgres`, for example via Burrow.
 - Rust (edition 2024) and a recent Node.js (developed on Node 24)
 
 ## CLI
@@ -125,17 +125,21 @@ claude mcp add afterword -- afterword mcp
 }
 ```
 
-Apps opened from Finder get a minimal PATH, so the JSON configs use the binary's full path (`which afterword`). Postgres must be running, as it is for the CLI. Check the server with the MCP Inspector: `npx @modelcontextprotocol/inspector afterword mcp`.
+Apps opened from Finder get a minimal PATH, so the JSON configs use the binary's full path (`which afterword`). If you configured Postgres, it must be running. Check the server with the MCP Inspector: `npx @modelcontextprotocol/inspector afterword mcp`.
 
 ## Configuration
 
-Model and prompts are set in the app's Settings or with `afterword model` / `afterword prompt`. These environment variables override paths for the CLI and `tauri dev` (an app opened from Finder doesn't see them):
+Model and prompts are set in the app's Settings or with `afterword model` / `afterword prompt`.
+
+**Settings → Configuration** sets the database, the Hex and output folders (with a folder picker) and each CLI's path. Each value is checked before it's saved to `~/Library/Application Support/afterword/config.json` (readable only by you, since a database URL can hold a password) and applies after a restart. Reset goes back to the default. Switching databases copies nothing: the new one starts empty.
+
+An environment variable beats both the saved value and the default (an app opened from Finder doesn't see them):
 
 | Variable | Default |
 |---|---|
+| `AFTERWORD_DATABASE_URL` | `sqlite://~/Library/Application Support/afterword/afterword.db` (a `postgres://` URL also works) |
 | `AFTERWORD_HEX_DIR` | `~/Library/Application Support/hex/meetings` |
 | `AFTERWORD_OUTPUT_DIR` | `~/Library/Application Support/afterword` |
-| `AFTERWORD_DATABASE_URL` | `postgres://postgres@127.0.0.1:5432/afterword` |
 | `AFTERWORD_MODEL` | `claude-haiku-5-5` (used until a model is saved in Settings) |
 | `AFTERWORD_CLAUDE_BIN`, `AFTERWORD_CODEX_BIN`, `AFTERWORD_AGY_BIN`, `AFTERWORD_GROK_BIN` | that CLI on PATH, then `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` |
 

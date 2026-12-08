@@ -38,13 +38,13 @@ pub async fn run_meeting<M: ModelClient>(
         .await?
         .into_iter()
         .filter(|run| run.transcript_sha256 == transcript.sha256)
-        .map(|run| (run.generator, run.output.0))
+        .map(|run| (run.generator, run.output))
         .collect();
 
     let mut results = Vec::new();
     for generator in generators {
         let result = run_generator(app, &meeting, &transcript, &outputs, generator, &model, force).await?;
-        outputs.insert(result.run.generator.clone(), result.run.output.0.clone());
+        outputs.insert(result.run.generator.clone(), result.run.output.clone());
         results.push(result);
     }
     Ok((meeting, results))

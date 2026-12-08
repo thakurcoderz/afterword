@@ -16,6 +16,7 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     configure(Builder::default())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let state: AppState = tauri::async_runtime::block_on(afterword::connect(Config::from_env()?))?;
             app.manage(state);
