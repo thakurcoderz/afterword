@@ -1,6 +1,8 @@
-use afterword::models::{PromptSetting, Setting};
+use afterword::models::PromptSetting;
 use serde::{Deserialize, Serialize};
 use tauri::State;
+
+use afterword::config::Config;
 
 use crate::AppState;
 use crate::support::Result;
@@ -8,8 +10,9 @@ use crate::support::Result;
 #[derive(Serialize)]
 pub struct Settings {
     pub model: String,
-    pub models: Vec<&'static str>,
     pub prompts: Vec<PromptSetting>,
+    /// Agent CLIs found on this Mac, by id (claude, codex, agy, grok).
+    pub installed_clis: Vec<&'static str>,
 }
 
 #[derive(Deserialize)]
@@ -21,8 +24,8 @@ pub struct SettingsInput {
 pub async fn settings_show(state: State<'_, AppState>) -> Result<Settings> {
     Ok(Settings {
         model: state.model(None).await?,
-        models: Setting::KNOWN_MODELS.to_vec(),
         prompts: state.prompt_settings().await?,
+        installed_clis: installed_clis(&state.config),
     })
 }
 
@@ -30,4 +33,17 @@ pub async fn settings_show(state: State<'_, AppState>) -> Result<Settings> {
 pub async fn settings_update(state: State<'_, AppState>, input: SettingsInput) -> Result<Settings> {
     state.save_model(&input.model).await?;
     settings_show(state).await
+}
+
+fn installed_clis(config: &Config) -> Vec<&'static str> {
+    [
+        ("claude", &config.claude_bin),
+        ("codex", &config.codex_bin),
+        ("agy", &config.agy_bin),
+        ("grok", &config.grok_bin),
+    ]
+    .into_iter()
+    .filter(|(_, bin)| std::path::Path::new(bin).is_file())
+    .map(|(id, _)| id)
+    .collect()
 }

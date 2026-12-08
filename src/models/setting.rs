@@ -20,9 +20,6 @@ pub struct Setting;
 impl Setting {
     pub const MODEL: &str = "model";
 
-    /// Suggestions for pickers only: any valid id the claude CLI accepts can be saved.
-    pub const KNOWN_MODELS: [&str; 3] = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"];
-
     /// Key for a generator's custom system prompt; absent means the built-in one.
     pub fn prompt_key(generator: &str) -> String {
         format!("prompt.{generator}")
@@ -60,12 +57,18 @@ impl Setting {
         Ok(())
     }
 
-    /// The id is passed to `claude --model`, so it must not be able to look like another flag.
+    /// The id ends up as a CLI's `--model`, so neither part of `<cli>:<model>` may look like another flag.
     pub fn validate_model(id: &str) -> Result<()> {
-        let is_valid = id.starts_with(|c: char| c.is_ascii_alphanumeric())
-            && id
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'));
+        let part_is_valid = |part: &str| {
+            part.starts_with(|c: char| c.is_ascii_alphanumeric())
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'))
+        };
+        let is_valid = match id.split_once(':') {
+            Some((cli, model)) => part_is_valid(cli) && part_is_valid(model),
+            None => part_is_valid(id),
+        };
         if is_valid {
             Ok(())
         } else {

@@ -1,5 +1,5 @@
 use afterword::config::Config;
-use afterword::services::ClaudeCode;
+use afterword::services::AgentCli;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Builder, Manager, Runtime, WindowEvent};
@@ -7,7 +7,7 @@ use tauri::{AppHandle, Builder, Manager, Runtime, WindowEvent};
 use crate::routes;
 
 /// The afterword library app (config, Postgres pool, model client, generators) is the whole state.
-pub type AppState = afterword::App<ClaudeCode>;
+pub type AppState = afterword::App<AgentCli>;
 
 pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.invoke_handler(routes::ipc::routes())

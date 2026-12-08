@@ -3,7 +3,7 @@ use serde_json::Value;
 use std::path::Path;
 
 use afterword::config::Config;
-use afterword::services::ClaudeCode;
+use afterword::services::AgentCli;
 use sqlx::PgPool;
 use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets};
@@ -28,10 +28,13 @@ pub fn create(db: PgPool, output_dir: &Path, claude_bin: &Path) -> TestApp {
         output_dir: output_dir.into(),
         database_url: String::new(),
         claude_bin: claude_bin.display().to_string(),
+        codex_bin: "codex".into(),
+        agy_bin: "agy".into(),
+        grok_bin: "grok".into(),
         default_model: "claude-haiku-5-5".into(),
         scratch_dir: output_dir.into(),
     };
-    let model = ClaudeCode::new(&config);
+    let model = AgentCli::new(&config);
     // invoke() blocks the test's runtime while commands run on Tauri's; a lazy pool to the same test
     // database opens its connections on Tauri's runtime instead, so they never wait on the blocked one.
     let db = PgPool::connect_lazy_with((*db.connect_options()).clone());

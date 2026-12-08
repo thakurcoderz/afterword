@@ -83,3 +83,18 @@ async fn mcp_setup_points_at_this_binary_and_installs_through_claude(db: PgPool)
     assert_eq!(shown["command"], exe);
     assert_eq!(stored["command"], exe);
 }
+
+#[sqlx::test(migrations = "../database/migrations")]
+async fn models_are_listed_per_cli_with_its_own_default_first(db: PgPool) {
+    let out = tempfile::tempdir().unwrap();
+    let app = app(db, &out);
+
+    // Claude can't list models, so this one never starts a CLI.
+    let claude: Value = app.invoke("models_index", json!({ "cli": "claude" })).unwrap();
+    let unknown = app
+        .invoke::<Value>("models_index", json!({ "cli": "gemini" }))
+        .unwrap_err();
+
+    assert_eq!(claude, json!(["claude", "haiku", "sonnet", "opus"]));
+    assert_eq!(unknown, json!("unknown CLI \"gemini\""));
+}

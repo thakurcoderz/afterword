@@ -11,7 +11,7 @@ Reads finished Hex meetings (`~/Library/Application Support/hex/meetings/<id>/`)
 - `src/models/setting.rs` — key/value settings (`model`, `prompt.<generator>`), shared with the future settings page.
 - `src/models/generator_run.rs` — Postgres record of each generator's latest output and the transcript sha256 it came from.
 - `src/generators/` — `Generator` trait (prompt + JSON schema + render) and one file per generator: `summary` (title, overview, key points, decisions, open questions, chapter sections — one call, to send the transcript once), `actions`, `email` and `worklog`. The last two read the stored summary + action items for the current transcript (`notes_or_transcript`) and only fall back to the transcript. Registered in `app.rs`; order = run order. A plain run takes only the enabled ones (`enabled.<gen>` setting, else `enabled_by_default`: summary and actions on, email and worklog off); `--gen` overrides.
-- `src/services/claude_code.rs` — `ModelClient` over the local `claude -p` CLI (cloud model: sends the transcript to Anthropic).
+- `src/services/agent_cli.rs` — `ModelClient` over the local agent CLIs: `claude -p`, `codex exec`, `agy --print`, `grok --prompt-file`, picked per call by `Cli::parse(model)` (`haiku` → Claude, `codex` → its default, `agy:<model>`). All are cloud: the transcript goes to the vendor. `models()` asks the CLI for its list; never hard-code model ids.
 - `src/actions/run_generator.rs` — skip-if-unchanged, call model, snap cited `start_ms`, write `<output>/<id>/<gen>.json`, save run.
 - `src/config/` — the only code reading env vars / paths.
 - `src/testing.rs` — `testing::create()` builds the app with `FakeModel`.
@@ -41,7 +41,7 @@ Reads finished Hex meetings (`~/Library/Application Support/hex/meetings/<id>/`)
 
 ## Env
 
-`AFTERWORD_HEX_DIR`, `AFTERWORD_OUTPUT_DIR`, `AFTERWORD_DATABASE_URL` (default `postgres://postgres@127.0.0.1:5432/afterword`), `AFTERWORD_MODEL` (fallback when no model is saved; default `claude-haiku-5-5`), `AFTERWORD_CLAUDE_BIN`.
+`AFTERWORD_HEX_DIR`, `AFTERWORD_OUTPUT_DIR`, `AFTERWORD_DATABASE_URL` (default `postgres://postgres@127.0.0.1:5432/afterword`), `AFTERWORD_MODEL` (fallback when no model is saved; default `claude-haiku-5-5`), `AFTERWORD_CLAUDE_BIN` / `_CODEX_BIN` / `_AGY_BIN` / `_GROK_BIN`.
 
 ## Rules
 
