@@ -8,6 +8,10 @@ pub enum Error {
     Afterword(#[from] afterword::support::Error),
     #[error(transparent)]
     Tauri(#[from] tauri::Error),
+    #[error(transparent)]
+    Io(std::io::Error),
+    #[error("claude mcp failed: {0}")]
+    Claude(String),
 }
 
 // Commands must return a Serialize error; the frontend's invoke() rejects with this message string.

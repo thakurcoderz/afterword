@@ -69,3 +69,17 @@ async fn a_prompt_can_be_customised_and_reset(db: PgPool) {
     assert_eq!(reset["is_custom"], false);
     assert_eq!(reset["prompt"], reset["built_in"]);
 }
+
+#[sqlx::test(migrations = "../database/migrations")]
+async fn mcp_setup_points_at_this_binary_and_installs_through_claude(db: PgPool) {
+    let out = tempfile::tempdir().unwrap();
+    let app = app(db, &out);
+
+    let shown: Value = app.invoke("mcp_show", json!({})).unwrap();
+    // The fake claude accepts `mcp remove/add` without touching the real ~/.claude.json.
+    let stored: Value = app.invoke("mcp_store", json!({})).unwrap();
+
+    let exe = std::env::current_exe().unwrap().display().to_string();
+    assert_eq!(shown["command"], exe);
+    assert_eq!(stored["command"], exe);
+}

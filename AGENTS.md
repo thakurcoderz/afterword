@@ -21,6 +21,7 @@ Reads finished Hex meetings (`~/Library/Application Support/hex/meetings/<id>/`)
 ## Menu-bar app (Tauri)
 
 - `src-tauri/` — Tauri 2 crate `afterword-app` (lib `app_lib`), a workspace member that uses the `afterword` library for everything (state = `afterword::App<ClaudeCode>`).
+- `src-tauri/src/main.rs` — `afterword-app mcp` runs the CLI's MCP server instead of the app, so Settings → MCP (`handlers/mcp.rs`, which calls `claude mcp add`) can point clients at the installed app.
 - `src-tauri/src/app.rs` — composition root: invoke handler, setup (connect + migrate), tray icon, hide-on-close, no Dock icon.
 - `src-tauri/src/routes/ipc.rs` — the command list; `src-tauri/src/handlers/<resource>.rs` — `<resource>_<action>` commands.
 - `src-tauri/tests/` — IPC feature tests via `testing::create(db, out, fake_claude)`; `tests/fixtures/fake-claude` stands in for the CLI.

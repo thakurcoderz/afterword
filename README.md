@@ -60,7 +60,9 @@ Quit the running app from its menu-bar icon before replacing it.
 
 ## AI agents (MCP)
 
-`afterword mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio. AI clients start it themselves, so install the binary first:
+`afterword mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio. The easiest way to set it up is the app's **Settings → MCP**: one button adds it to Claude Code, and it shows copyable config for the other clients. The app's own binary (`/Applications/Afterword.app/Contents/MacOS/afterword-app mcp`) serves it, so no separate install is needed.
+
+Without the app, install the CLI; AI clients start it themselves:
 
 ```sh
 cargo install --path .     # puts afterword in ~/.cargo/bin

@@ -1,13 +1,18 @@
-import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, BookOpen, Check, Cpu, FileText, Plug } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 
+import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import * as mcp from "@/handlers/mcp";
+import type { McpSetup } from "@/handlers/mcp";
 import * as prompts from "@/handlers/prompts";
 import type { PromptSetting } from "@/handlers/prompts";
 import * as settings from "@/handlers/settings";
 import type { Settings as SettingsData } from "@/handlers/settings";
+import { cn } from "@/lib/utils";
 
 const HINTS: Record<string, string> = {
   "claude-haiku-5-5": "cheapest",
@@ -17,7 +22,17 @@ const HINTS: Record<string, string> = {
 
 const LABELS: Record<string, string> = { summary: "Summary", actions: "Action items", email: "Follow-up email", worklog: "Worklog" };
 
+const SECTIONS = [
+  { id: "model", label: "Model", icon: Cpu },
+  { id: "prompts", label: "Prompts", icon: FileText },
+  { id: "mcp", label: "MCP", icon: Plug },
+  { id: "docs", label: "Docs", icon: BookOpen },
+] as const;
+
+type Section = (typeof SECTIONS)[number]["id"];
+
 export default function Settings({ onClose }: { onClose: () => void }) {
+  const [section, setSection] = useState<Section>("model");
   const [data, setData] = useState<SettingsData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,20 +46,39 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="h-screen overflow-y-auto">
-      <div className="mx-auto max-w-[720px] px-6 py-6">
-        <header className="mb-6 flex items-center gap-2">
+    <div className="flex h-screen max-[759px]:flex-col">
+      {/* Under 760px the sidebar becomes a row of tabs across the top, like the meetings screen's top bar. */}
+      <aside className="flex w-[200px] shrink-0 flex-col border-r bg-sidebar max-[759px]:w-full max-[759px]:flex-row max-[759px]:items-center max-[759px]:border-r-0 max-[759px]:border-b">
+        <header className="flex h-12 items-center gap-1 px-2">
           <Button variant="ghost" size="icon-sm" aria-label="Back to meetings" onClick={onClose}>
             <ArrowLeft />
           </Button>
-          <h1 className="text-[20px] font-semibold tracking-[-0.01em]">Settings</h1>
+          <h1 className="font-semibold">Settings</h1>
         </header>
-        {error && <p className="mb-4 rounded-lg border border-destructive/30 px-3 py-2 text-destructive">{error}</p>}
+        <nav className="flex flex-col gap-0.5 px-2 max-[759px]:flex-row" aria-label="Settings sections">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setSection(id)}
+              aria-current={section === id}
+              className={cn(
+                "flex h-7 items-center gap-2 rounded-md px-2 text-left outline-none hover:bg-background focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:text-muted-foreground",
+                section === id && "bg-sidebar-accent font-medium text-sidebar-accent-foreground hover:bg-sidebar-accent [&_svg]:text-sidebar-accent-foreground",
+              )}
+            >
+              <Icon strokeWidth={1.5} />
+              {label}
+            </button>
+          ))}
+        </nav>
+      </aside>
 
-        {data && (
-          <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-6 max-[759px]:grid-cols-1">
-            <h2 className="pt-1 text-base max-[759px]:mb-3">Model</h2>
-            <section className="pb-6">
+      <main className="min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[720px] px-6 py-6">
+          {error && <p className="mb-4 rounded-lg border border-destructive/30 px-3 py-2 text-destructive">{error}</p>}
+
+          {section === "model" && data && (
+            <Pane title="Model">
               <label className="mb-1 block text-xs font-medium text-muted-foreground" htmlFor="model">
                 Default model for runs
               </label>
@@ -62,19 +96,210 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                 </SelectContent>
               </Select>
               <p className="mt-2 text-[12px] text-cloud">Claude models send the transcript to Anthropic.</p>
-            </section>
+            </Pane>
+          )}
 
-            <hr className="col-span-full mb-6" />
-            <h2 className="pt-1 text-base max-[759px]:mb-3">Prompts</h2>
-            <section>
+          {section === "prompts" && data && (
+            <Pane title="Prompts">
               {data.prompts.map((p) => (
                 <PromptEditor key={p.generator} setting={p} onError={setError} />
               ))}
-            </section>
-          </div>
-        )}
+            </Pane>
+          )}
+
+          {section === "mcp" && <McpPane onError={setError} />}
+          {section === "docs" && <DocsPane />}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Pane({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-4 text-[20px] font-semibold tracking-[-0.01em]">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Snippet({ text, label }: { text: string; label?: string }) {
+  return (
+    <div className="relative">
+      <pre className="selectable overflow-x-auto rounded-lg border bg-muted px-3 py-2.5 pr-24 font-mono text-[12px] leading-[1.55]">
+        {text}
+      </pre>
+      <div className="absolute top-1.5 right-1.5">
+        <CopyButton text={text} label={label} quiet />
       </div>
     </div>
+  );
+}
+
+const TOOLS = [
+  ["list_meetings", "Meetings, newest first, with the generators that already ran."],
+  ["meeting_outputs", "The stored summary, action items, email and worklog as Markdown. Never calls the model."],
+  ["run_generators", "Generates outputs for a meeting. Sends its transcript to the configured Claude model."],
+];
+
+function McpPane({ onError }: { onError: (e: string) => void }) {
+  const [setup, setSetup] = useState<McpSetup | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    mcp.show().then(setSetup, (e) => onError(String(e)));
+  }, [onError]);
+
+  async function add() {
+    setAdding(true);
+    try {
+      setSetup(await mcp.store());
+    } catch (e) {
+      onError(String(e));
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  if (!setup) return null;
+  const { command, claude_code } = setup;
+  const added = claude_code === command;
+  const server = (args: string) => `"afterword": {\n      ${args}\n    }`;
+  const json = (root: string) =>
+    `{\n  "${root}": {\n    ${server(`"command": "${command}",\n      "args": ["mcp"]`)}\n  }\n}`;
+  const clients = [
+    { id: "desktop", label: "Claude Desktop", file: "~/Library/Application Support/Claude/claude_desktop_config.json", text: json("mcpServers") },
+    { id: "cursor", label: "Cursor", file: "~/.cursor/mcp.json, or .cursor/mcp.json in a project", text: json("mcpServers") },
+    { id: "vscode", label: "VS Code", file: ".vscode/mcp.json", text: json("servers") },
+    {
+      id: "zed",
+      label: "Zed",
+      file: "Zed settings.json",
+      text: `{\n  "context_servers": {\n    "afterword": {\n      "command": { "path": "${command}", "args": ["mcp"] }\n    }\n  }\n}`,
+    },
+  ];
+
+  return (
+    <Pane title="MCP">
+      <p className="mb-6 text-muted-foreground">
+        AI agents like Claude Code, Cursor and VS Code can read your meetings and outputs through Afterword's MCP server. The
+        client starts this app's binary with <code className="font-mono text-[12px]">mcp</code>; the app doesn't need to be open.
+      </p>
+
+      <h3 className="mb-1 text-base">Claude Code</h3>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <Button size="sm" disabled={added || adding} onClick={add}>
+          {added ? <Check /> : <Plug />}
+          {added ? "Added to Claude Code" : adding ? "Adding…" : claude_code ? "Point Claude Code at this app" : "Add to Claude Code"}
+        </Button>
+        <span className="text-[12px] text-muted-foreground">
+          {added
+            ? "Available in every project. Start a new session to load it."
+            : claude_code
+              ? `Claude Code currently runs ${claude_code}`
+              : "Adds it at user scope, for every project."}
+        </span>
+      </div>
+      <p className="mb-1 text-xs font-medium text-muted-foreground">Or run it yourself</p>
+      <Snippet text={`claude mcp add -s user afterword -- '${command}' mcp`} />
+
+      <h3 className="mt-8 mb-1 text-base">Other clients</h3>
+      <Tabs defaultValue="desktop">
+        <TabsList variant="line">
+          {clients.map((c) => (
+            <TabsTrigger key={c.id} value={c.id}>
+              {c.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {clients.map((c) => (
+          <TabsContent key={c.id} value={c.id}>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">{c.file}</p>
+            <Snippet text={c.text} />
+          </TabsContent>
+        ))}
+      </Tabs>
+
+      <h3 className="mt-8 mb-2 text-base">Tools</h3>
+      <dl className="flex flex-col gap-2">
+        {TOOLS.map(([name, description]) => (
+          <div key={name}>
+            <dt className="font-mono text-[12px] font-medium">{name}</dt>
+            <dd className="text-muted-foreground">{description}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-[12px] text-cloud">run_generators sends the meeting's transcript to Anthropic.</p>
+    </Pane>
+  );
+}
+
+const CLI = `afterword list                                 # meetings, newest first
+afterword run <meeting-id>                     # all generators
+afterword run <meeting-id> --gen summary,actions
+afterword run <meeting-id> --model claude-sonnet-5-5 --force
+afterword model [<id>]                         # show or save the default model
+afterword prompt actions [--set file | --reset]
+afterword mcp                                  # MCP server over stdio`;
+
+const ENV = [
+  ["AFTERWORD_HEX_DIR", "~/Library/Application Support/hex/meetings"],
+  ["AFTERWORD_OUTPUT_DIR", "~/Library/Application Support/afterword"],
+  ["AFTERWORD_DATABASE_URL", "postgres://postgres@127.0.0.1:5432/afterword"],
+  ["AFTERWORD_MODEL", "claude-haiku-5-5, until a model is saved here"],
+  ["AFTERWORD_CLAUDE_BIN", "claude on PATH, then ~/.local/bin, /opt/homebrew/bin, /usr/local/bin"],
+];
+
+function DocsPane() {
+  return (
+    <Pane title="Docs">
+      <div className="flex flex-col gap-8 [&_h3]:mb-2 [&_h3]:text-base [&_li]:mb-1 [&_p]:mb-2">
+        <section>
+          <h3>What Afterword does</h3>
+          <p>It reads the meetings Hex records on this Mac and turns each transcript into:</p>
+          <ul className="list-disc pl-5">
+            <li><strong className="font-medium">Summary</strong>: overview, key points, decisions, open questions and topic sections.</li>
+            <li><strong className="font-medium">Action items</strong>: split into mine and theirs, with owners and due dates when said.</li>
+            <li><strong className="font-medium">Follow-up email</strong>: a short recap draft, ready to paste.</li>
+            <li><strong className="font-medium">Worklog</strong>: 3–5 lines for your daily log.</li>
+          </ul>
+          <p className="text-muted-foreground">Every point carries a timestamp, so you can check it against the transcript.</p>
+        </section>
+
+        <section>
+          <h3>Privacy</h3>
+          <ul className="list-disc pl-5">
+            <li>Hex's folder is only ever read. Nothing there is written, moved or deleted.</li>
+            <li>Outputs stay on this Mac: JSON files in ~/Library/Application Support/afterword and a local Postgres database.</li>
+            <li className="text-cloud">Running a generator sends that meeting's transcript to Anthropic through the claude CLI. Nothing is sent until you press Run.</li>
+            <li>The email and worklog are written from the stored summary and action items, so they don't send the transcript again.</li>
+            <li>A generator doesn't run again when the same model already ran it on the same transcript; Run again forces it.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h3>Command line</h3>
+          <p className="text-muted-foreground">Install it from the source folder with cargo install --path .</p>
+          <Snippet text={CLI} />
+        </section>
+
+        <section>
+          <h3>Configuration</h3>
+          <p className="text-muted-foreground">
+            Environment variables for the CLI and the MCP server. An app opened from Finder doesn't see them.
+          </p>
+          <dl className="flex flex-col gap-2">
+            {ENV.map(([name, value]) => (
+              <div key={name}>
+                <dt className="font-mono text-[12px] font-medium">{name}</dt>
+                <dd className="text-muted-foreground">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
+    </Pane>
   );
 }
 
