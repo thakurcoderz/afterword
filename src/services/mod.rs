@@ -1,6 +1,6 @@
 mod agent_cli;
 
-pub use agent_cli::{AgentCli, Cli, parse_models, parse_reply};
+pub use agent_cli::{AgentCli, Cli, ollama_request, parse_models, parse_reply};
 
 use std::future::Future;
 

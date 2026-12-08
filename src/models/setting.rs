@@ -65,8 +65,10 @@ impl Setting {
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_'))
         };
+        // Ollama names carry a tag and maybe a namespace (`library/llama3.2:3b`), so the model part may use `:` and `/`.
+        let model_is_valid = |model: &str| part_is_valid(&model.replace([':', '/'], "-"));
         let is_valid = match id.split_once(':') {
-            Some((cli, model)) => part_is_valid(cli) && part_is_valid(model),
+            Some((cli, model)) => part_is_valid(cli) && model_is_valid(model),
             None => part_is_valid(id),
         };
         if is_valid {

@@ -37,6 +37,7 @@ pub async fn config_show(state: State<'_, AppState>) -> Result<Vec<ConfigEntry>>
         "codex_bin" => c.codex_bin.clone(),
         "agy_bin" => c.agy_bin.clone(),
         "grok_bin" => c.grok_bin.clone(),
+        "ollama_url" => c.ollama_url.clone(),
         _ => unreachable!("every key is listed"),
     };
 
@@ -85,6 +86,9 @@ async fn check(key: &str, value: &str) -> Result<()> {
         "database_url" => afterword::open_database(value).await?.close().await,
         "hex_dir" if !path.is_dir() => return Err(Error::Invalid(format!("{value} is not a folder"))),
         "output_dir" => std::fs::create_dir_all(path).map_err(Error::Io)?,
+        "ollama_url" if !value.starts_with("http://") && !value.starts_with("https://") => {
+            return Err(Error::Invalid(format!("{value} is not an http:// or https:// URL")));
+        }
         k if k.ends_with("_bin") && !path.is_file() => {
             return Err(Error::Invalid(format!("{value} is not a file")));
         }

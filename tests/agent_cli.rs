@@ -65,3 +65,47 @@ fn model_listings_come_from_each_cli() {
     );
     assert_eq!(parse_models(Cli::Grok, grok), ["grok-5-fast"]);
 }
+
+#[test]
+fn ollama_models_keep_their_tag_and_namespace() {
+    assert_eq!(Cli::parse("ollama:llama3.2:3b"), (Cli::Ollama, Some("llama3.2:3b")));
+    assert!(Setting::validate_model("ollama:llama3.2:3b").is_ok());
+    assert!(Setting::validate_model("ollama:library/qwen3:8b").is_ok());
+    assert!(Setting::validate_model("ollama:-rf").is_err());
+}
+
+#[test]
+fn ollama_answers_in_the_message_and_lists_pulled_models() {
+    let reply = json!({ "model": "llama3.2:3b", "message": { "role": "assistant", "content": "{\"answer\":\"hi\"}" }, "done": true });
+    let missing = json!({ "error": "model \"llama9\" not found, try pulling it first" });
+    let tags = json!({ "models": [{ "name": "llama3.2:3b" }, { "name": "qwen3:8b" }] });
+
+    assert_eq!(
+        parse_reply(Cli::Ollama, reply.to_string().as_bytes()).unwrap(),
+        json!({ "answer": "hi" })
+    );
+    assert!(
+        parse_reply(Cli::Ollama, missing.to_string().as_bytes())
+            .unwrap_err()
+            .to_string()
+            .contains("try pulling it first")
+    );
+    assert_eq!(
+        parse_models(Cli::Ollama, &tags.to_string()),
+        ["llama3.2:3b", "qwen3:8b"]
+    );
+}
+
+#[test]
+fn the_ollama_request_carries_the_schema_and_room_for_the_whole_transcript() {
+    let schema = json!({ "type": "object" });
+    let short = afterword::services::ollama_request("llama3.2:3b", "sys", "hi", &schema);
+    let long = afterword::services::ollama_request("llama3.2:3b", "sys", &"word ".repeat(60_000), &schema);
+
+    assert_eq!(short["format"], schema);
+    assert_eq!(short["stream"], false);
+    assert_eq!(short["messages"][0]["role"], "system");
+    assert_eq!(short["options"]["num_ctx"], 8192);
+    // 300k characters ≈ 100k tokens: the default few-thousand-token context would silently drop most of it.
+    assert!(long["options"]["num_ctx"].as_u64().unwrap() > 100_000);
+}

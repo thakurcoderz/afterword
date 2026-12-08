@@ -15,13 +15,15 @@ pub struct Config {
     pub codex_bin: String,
     pub agy_bin: String,
     pub grok_bin: String,
+    /// Where Ollama's API listens; anywhere but this Mac means transcripts go there.
+    pub ollama_url: String,
     /// Used when no model is saved in settings.
     pub default_model: String,
     pub scratch_dir: PathBuf,
 }
 
 /// What `config.json` can set, each with the environment variable that overrides it.
-pub const KEYS: [(&str, &str); 7] = [
+pub const KEYS: [(&str, &str); 8] = [
     ("database_url", "AFTERWORD_DATABASE_URL"),
     ("hex_dir", "AFTERWORD_HEX_DIR"),
     ("output_dir", "AFTERWORD_OUTPUT_DIR"),
@@ -29,6 +31,7 @@ pub const KEYS: [(&str, &str); 7] = [
     ("codex_bin", "AFTERWORD_CODEX_BIN"),
     ("agy_bin", "AFTERWORD_AGY_BIN"),
     ("grok_bin", "AFTERWORD_GROK_BIN"),
+    ("ollama_url", "AFTERWORD_OLLAMA_URL"),
 ];
 
 /// Values saved from the settings page, by key.
@@ -62,6 +65,7 @@ impl Config {
             codex_bin: value("codex_bin"),
             agy_bin: value("agy_bin"),
             grok_bin: value("grok_bin"),
+            ollama_url: value("ollama_url"),
             default_model: env::var("AFTERWORD_MODEL").unwrap_or_else(|_| "claude-haiku-5-5".into()),
             scratch_dir: env::temp_dir(),
         })
@@ -87,6 +91,7 @@ pub fn defaults(home: &Path) -> BTreeMap<&'static str, String> {
         ("codex_bin", find_cli(home, "codex")),
         ("agy_bin", find_cli(home, "agy")),
         ("grok_bin", find_cli(home, "grok")),
+        ("ollama_url", "http://127.0.0.1:11434".into()),
     ])
 }
 

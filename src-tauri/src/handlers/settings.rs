@@ -45,5 +45,13 @@ fn installed_clis(config: &Config) -> Vec<&'static str> {
     .into_iter()
     .filter(|(_, bin)| std::path::Path::new(bin).is_file())
     .map(|(id, _)| id)
+    // Ollama is used over HTTP, so the app counts as installed even if its CLI isn't on PATH.
+    .chain(ollama_installed().then_some("ollama"))
     .collect()
+}
+
+fn ollama_installed() -> bool {
+    let cli = afterword::config::home().map(|home| afterword::config::find_cli(&home, "ollama"));
+    cli.is_ok_and(|bin| std::path::Path::new(&bin).is_file())
+        || std::path::Path::new("/Applications/Ollama.app").is_dir()
 }

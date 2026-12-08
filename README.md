@@ -16,12 +16,13 @@ It comes as a CLI and a macOS menu-bar app (Tauri + React + shadcn/ui).
 - Hex's folder (`~/Library/Application Support/hex/meetings`) is only ever **read**. Nothing there is written, moved or deleted.
 - Outputs stay on your Mac: JSON files in `~/Library/Application Support/afterword/<meeting-id>/` and a database: a local SQLite file by default, or the Postgres you configure.
 - **Running a generator sends that meeting's transcript to the cloud** through the agent CLI picked in Settings → Model: Claude Code (Anthropic), Codex (OpenAI), Antigravity `agy` (Google) or Grok (xAI). Nothing is sent until you press **Run** or run `afterword run`. The app shows a "Cloud · model" badge wherever a run can happen.
+- **Or keep it on your Mac with Ollama**: pick Ollama in Settings → Model and the transcript goes only to the Ollama server on this Mac (`http://127.0.0.1:11434`, changeable in Configuration). The badge then says Local.
 - The summary and action items each send the transcript. The email and worklog are written from those stored outputs when they exist, so they don't send it again.
 
 ## Requirements
 
 - macOS with [Hex](https://anoma.ly/hex) installed, with its meeting recording used at least once (Afterword was built against Hex 3.6.1, manifest `schema_version` 1)
-- At least one agent CLI, signed in: `claude`, `codex`, `agy` or `grok` (on your PATH or in `~/.local/bin`)
+- At least one model source: an agent CLI, signed in (`claude`, `codex`, `agy` or `grok`, on your PATH or in `~/.local/bin`), or [Ollama](https://ollama.com) with a pulled model (`ollama pull llama3.2`)
 - Optional: PostgreSQL, if you'd rather not use the built-in SQLite file (set its URL in Settings → Configuration). Tests need one on `127.0.0.1:5432` with user `postgres`, for example via Burrow.
 - Rust (edition 2024) and a recent Node.js (developed on Node 24)
 
@@ -41,7 +42,7 @@ cargo run -- prompt email --enable                 # include it in plain runs (-
 
 Email and worklog are off by default: switch them on in Settings → Prompts or with `prompt <gen> --enable`, or name them with `--gen`.
 
-Models: `claude`, `codex`, `agy` or `grok` alone use that CLI with its own default model; `<cli>:<model>` picks one (`codex:gpt-6-luna`, `agy:gemini-4-hydrogen-high`); `haiku`, `sonnet`, `opus` or a full Claude id go through Claude Code. Settings → Model asks each installed CLI for its current models (`codex debug models`, `agy models`, `grok models`), so new ones appear without an update.
+Models: `claude`, `codex`, `agy` or `grok` alone use that CLI with its own default model; `ollama:<model>` (`ollama:llama3.2:3b`) runs a pulled model locally; `<cli>:<model>` picks one (`codex:gpt-6-luna`, `agy:gemini-4-hydrogen-high`); `haiku`, `sonnet`, `opus` or a full Claude id go through Claude Code. Settings → Model asks each installed CLI for its current models (`codex debug models`, `agy models`, `grok models`, Ollama's `/api/tags`), so new ones appear without an update.
 
 A generator doesn't run again when the same model already ran it on the same transcript; use `--force` to redo it.
 
@@ -142,6 +143,7 @@ An environment variable beats both the saved value and the default (an app opene
 | `AFTERWORD_OUTPUT_DIR` | `~/Library/Application Support/afterword` |
 | `AFTERWORD_MODEL` | `claude-haiku-5-5` (used until a model is saved in Settings) |
 | `AFTERWORD_CLAUDE_BIN`, `AFTERWORD_CODEX_BIN`, `AFTERWORD_AGY_BIN`, `AFTERWORD_GROK_BIN` | that CLI on PATH, then `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` |
+| `AFTERWORD_OLLAMA_URL` | `http://127.0.0.1:11434` |
 
 ## Development
 

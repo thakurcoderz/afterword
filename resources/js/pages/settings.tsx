@@ -116,6 +116,18 @@ function ModelPane({ data, onChange, onError }: { data: SettingsData; onChange: 
 
   const installed = (id: CliId) => data.installed_clis.includes(id);
 
+  // Every CLI has its own default model except Ollama, which can only run what has been pulled.
+  async function switchCli(id: string) {
+    if (id !== "ollama") return onChange(id);
+    try {
+      const pulled = await models.index("ollama");
+      if (pulled.length > 0) onChange(pulled[0]);
+      else onError("Ollama has no models yet. Pull one first, e.g. `ollama pull llama3.2`.");
+    } catch (e) {
+      onError(String(e));
+    }
+  }
+
   return (
     <Pane title="Model">
       <div className="flex flex-wrap gap-4">
@@ -124,7 +136,7 @@ function ModelPane({ data, onChange, onError }: { data: SettingsData; onChange: 
             CLI
           </label>
           {/* Switching CLI starts on its own default model, which every CLI has. */}
-          <Select value={current} onValueChange={(id) => onChange(id)}>
+          <Select value={current} onValueChange={switchCli}>
             <SelectTrigger id="cli" size="sm" className="w-52">
               <SelectValue />
             </SelectTrigger>
@@ -162,9 +174,16 @@ function ModelPane({ data, onChange, onError }: { data: SettingsData; onChange: 
           </Select>
         </div>
       </div>
-      <p className="mt-3 text-[12px] text-cloud">
-        {cli(current).label} sends the transcript to {cli(current).vendor}. It uses your own sign-in to that CLI.
-      </p>
+      {cli(current).vendor ? (
+        <p className="mt-3 text-[12px] text-cloud">
+          {cli(current).label} sends the transcript to {cli(current).vendor}. It uses your own sign-in to that CLI.
+        </p>
+      ) : (
+        <p className="mt-3 text-[12px] text-local">
+          Ollama runs the model on this Mac: the transcript doesn't leave it. Pull models with `ollama pull &lt;model&gt;`.
+          Small local models miss more than cloud ones.
+        </p>
+      )}
     </Pane>
   );
 }
@@ -182,6 +201,11 @@ const CONFIG: { key: string; label: string; hint: string; pick?: "folder" | "fil
   { key: "codex_bin", label: "Codex CLI", hint: "The codex executable.", pick: "file" },
   { key: "agy_bin", label: "Antigravity CLI", hint: "The agy executable.", pick: "file" },
   { key: "grok_bin", label: "Grok CLI", hint: "The grok executable.", pick: "file" },
+  {
+    key: "ollama_url",
+    label: "Ollama address",
+    hint: "Where Ollama's API listens. Pointing it at another machine sends transcripts there.",
+  },
 ];
 
 const ENV_VARS: Record<string, string> = {
@@ -192,6 +216,7 @@ const ENV_VARS: Record<string, string> = {
   codex_bin: "AFTERWORD_CODEX_BIN",
   agy_bin: "AFTERWORD_AGY_BIN",
   grok_bin: "AFTERWORD_GROK_BIN",
+  ollama_url: "AFTERWORD_OLLAMA_URL",
 };
 
 function ConfigPane({ onError }: { onError: (e: string) => void }) {
@@ -440,7 +465,7 @@ function McpPane({ onError }: { onError: (e: string) => void }) {
 const CLI = `afterword list                                 # meetings, newest first
 afterword run <meeting-id>                     # the enabled generators
 afterword run <meeting-id> --gen summary,actions
-afterword run <meeting-id> --model codex --force   # or sonnet, agy:<model>…
+afterword run <meeting-id> --model codex --force   # or sonnet, ollama:llama3.2:3b…
 afterword model [<id>]                         # show or save the default model
 afterword prompt actions [--set file | --reset]
 afterword prompt email --enable                # or --disable
@@ -450,6 +475,7 @@ const ENV = [
   ["AFTERWORD_HEX_DIR", "~/Library/Application Support/hex/meetings"],
   ["AFTERWORD_OUTPUT_DIR", "~/Library/Application Support/afterword"],
   ["AFTERWORD_DATABASE_URL", "a local SQLite file, or a postgres:// URL"],
+  ["AFTERWORD_OLLAMA_URL", "http://127.0.0.1:11434"],
   ["AFTERWORD_MODEL", "claude-haiku-5-5, until a model is saved here"],
   ["AFTERWORD_CLAUDE_BIN, _CODEX_BIN, _AGY_BIN, _GROK_BIN", "each CLI on PATH, then ~/.local/bin, /opt/homebrew/bin, /usr/local/bin"],
 ];
@@ -476,6 +502,7 @@ function DocsPane() {
             <li>Hex's folder is only ever read. Nothing there is written, moved or deleted.</li>
             <li>Outputs stay where Configuration points: JSON files in the output folder, and a local SQLite file or your Postgres.</li>
             <li className="text-cloud">Running a generator sends that meeting's transcript to the vendor of the CLI picked in Model (Anthropic, OpenAI, Google or xAI). Nothing is sent until you press Run.</li>
+            <li className="text-local">Pick Ollama in Model to keep it on this Mac: the model runs locally and the badge says Local.</li>
             <li>The email and worklog are written from the stored summary and action items, so they don't send the transcript again.</li>
             <li>Run uses the generators switched on in Prompts: Summary and Action items by default.</li>
             <li>A generator doesn't run again when the same model already ran it on the same transcript; Run again forces it.</li>

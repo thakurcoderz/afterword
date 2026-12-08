@@ -45,6 +45,7 @@ pub fn create_on(db: AnyPool, hex_dir: &Path, output_dir: &Path, reply: Value) -
         codex_bin: "codex".into(),
         agy_bin: "agy".into(),
         grok_bin: "grok".into(),
+        ollama_url: "http://127.0.0.1:11434".into(),
         default_model: "claude-haiku-5-5".into(),
         scratch_dir: output_dir.into(),
     };

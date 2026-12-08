@@ -1,9 +1,11 @@
-/** The agent CLIs a run can go through, and how a model setting (`haiku`, `codex`, `agy:gemini-…`) maps onto them. */
+/** What a run can go through, and how a model setting (`haiku`, `codex`, `ollama:llama3.2:3b`) maps onto it.
+ * `vendor` is who receives the transcript; null means it stays on this Mac. */
 export const CLIS = [
   { id: "claude", label: "Claude Code", vendor: "Anthropic" },
   { id: "codex", label: "Codex", vendor: "OpenAI" },
   { id: "agy", label: "Antigravity (agy)", vendor: "Google" },
   { id: "grok", label: "Grok", vendor: "xAI" },
+  { id: "ollama", label: "Ollama (local)", vendor: null },
 ] as const;
 
 export type CliId = (typeof CLIS)[number]["id"];
