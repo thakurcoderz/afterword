@@ -1,6 +1,6 @@
-mod claude_code;
+mod agent_cli;
 
-pub use claude_code::ClaudeCode;
+pub use agent_cli::{AgentCli, Cli, parse_models, parse_reply};
 
 use std::future::Future;
 

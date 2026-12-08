@@ -30,6 +30,9 @@ pub fn create(db: PgPool, hex_dir: &Path, output_dir: &Path, reply: Value) -> Ap
         output_dir: output_dir.into(),
         database_url: String::new(),
         claude_bin: "claude".into(),
+        codex_bin: "codex".into(),
+        agy_bin: "agy".into(),
+        grok_bin: "grok".into(),
         default_model: "claude-haiku-5-5".into(),
         scratch_dir: output_dir.into(),
     };

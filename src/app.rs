@@ -4,7 +4,7 @@ use sqlx::migrate::Migrator;
 use crate::config::Config;
 use crate::generators::{ActionItems, FollowUpEmail, Generator, Summary, Worklog};
 use crate::models::{PromptSetting, Setting};
-use crate::services::{ClaudeCode, ModelClient};
+use crate::services::{AgentCli, ModelClient};
 use crate::support::{Error, Result};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("database/migrations");
@@ -32,11 +32,11 @@ pub fn configure<M: ModelClient>(config: Config, db: PgPool, model: M) -> App<M>
     }
 }
 
-pub async fn connect(config: Config) -> Result<App<ClaudeCode>> {
+pub async fn connect(config: Config) -> Result<App<AgentCli>> {
     let db = PgPool::connect(&config.database_url).await?;
     MIGRATOR.run(&db).await?;
 
-    let model = ClaudeCode::new(&config);
+    let model = AgentCli::new(&config);
     Ok(configure(config, db, model))
 }
 

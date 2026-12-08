@@ -10,6 +10,8 @@ pub enum Error {
     Tauri(#[from] tauri::Error),
     #[error(transparent)]
     Io(std::io::Error),
+    #[error("unknown CLI {0:?}")]
+    UnknownCli(String),
     #[error("claude mcp failed: {0}")]
     Claude(String),
 }

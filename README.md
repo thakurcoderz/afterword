@@ -15,13 +15,13 @@ It comes as a CLI and a macOS menu-bar app (Tauri + React + shadcn/ui).
 
 - Hex's folder (`~/Library/Application Support/hex/meetings`) is only ever **read**. Nothing there is written, moved or deleted.
 - Outputs stay on your Mac: JSON files in `~/Library/Application Support/afterword/<meeting-id>/` and a local Postgres database.
-- **Running a generator sends that meeting's transcript to Anthropic** through the `claude` CLI. Nothing is sent until you press **Run** or run `afterword run`. The app shows a "Cloud · model" badge wherever a run can happen.
+- **Running a generator sends that meeting's transcript to the cloud** through the agent CLI picked in Settings → Model: Claude Code (Anthropic), Codex (OpenAI), Antigravity `agy` (Google) or Grok (xAI). Nothing is sent until you press **Run** or run `afterword run`. The app shows a "Cloud · model" badge wherever a run can happen.
 - The summary and action items each send the transcript. The email and worklog are written from those stored outputs when they exist, so they don't send it again.
 
 ## Requirements
 
 - macOS with [Hex](https://anoma.ly/hex) installed, with its meeting recording used at least once (Afterword was built against Hex 3.6.1, manifest `schema_version` 1)
-- Claude Code CLI, logged in (`claude` on your PATH or in `~/.local/bin`)
+- At least one agent CLI, signed in: `claude`, `codex`, `agy` or `grok` (on your PATH or in `~/.local/bin`)
 - PostgreSQL on `127.0.0.1:5432` with user `postgres` and a database named `afterword` (for example via Burrow: `burrow db create --service postgres afterword`)
 - Rust (edition 2024) and a recent Node.js (developed on Node 24)
 
@@ -31,15 +31,19 @@ It comes as a CLI and a macOS menu-bar app (Tauri + React + shadcn/ui).
 cargo run -- list                                  # meetings, newest first, with what already ran
 cargo run -- run <meeting-id>                      # the enabled generators (summary, actions by default)
 cargo run -- run <meeting-id> --gen summary,actions
-cargo run -- run <meeting-id> --model claude-sonnet-5-5 --force
+cargo run -- run <meeting-id> --model codex --force   # see Models below
 cargo run -- model                                 # show the default model
-cargo run -- model claude-sonnet-5-5               # save a new default
+cargo run -- model sonnet                          # save a new default
 cargo run -- prompt actions                        # show a generator's system prompt
 cargo run -- prompt actions --set my-prompt.txt    # replace it (--reset to go back)
 cargo run -- prompt email --enable                 # include it in plain runs (--disable to leave it out)
 ```
 
-Email and worklog are off by default: switch them on in Settings → Prompts or with `prompt <gen> --enable`, or name them with `--gen`. A generator doesn't run again when the same model already ran it on the same transcript; use `--force` to redo it.
+Email and worklog are off by default: switch them on in Settings → Prompts or with `prompt <gen> --enable`, or name them with `--gen`.
+
+Models: `claude`, `codex`, `agy` or `grok` alone use that CLI with its own default model; `<cli>:<model>` picks one (`codex:gpt-6-luna`, `agy:gemini-4-hydrogen-high`); `haiku`, `sonnet`, `opus` or a full Claude id go through Claude Code. Settings → Model asks each installed CLI for its current models (`codex debug models`, `agy models`, `grok models`), so new ones appear without an update.
+
+A generator doesn't run again when the same model already ran it on the same transcript; use `--force` to redo it.
 
 ## Menu-bar app
 
@@ -133,7 +137,7 @@ Model and prompts are set in the app's Settings or with `afterword model` / `aft
 | `AFTERWORD_OUTPUT_DIR` | `~/Library/Application Support/afterword` |
 | `AFTERWORD_DATABASE_URL` | `postgres://postgres@127.0.0.1:5432/afterword` |
 | `AFTERWORD_MODEL` | `claude-haiku-5-5` (used until a model is saved in Settings) |
-| `AFTERWORD_CLAUDE_BIN` | `claude` on PATH, then `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` |
+| `AFTERWORD_CLAUDE_BIN`, `AFTERWORD_CODEX_BIN`, `AFTERWORD_AGY_BIN`, `AFTERWORD_GROK_BIN` | that CLI on PATH, then `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` |
 
 ## Development
 

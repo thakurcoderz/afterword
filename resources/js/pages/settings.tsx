@@ -8,18 +8,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import * as mcp from "@/handlers/mcp";
+import * as models from "@/handlers/models";
 import type { McpSetup } from "@/handlers/mcp";
 import * as prompts from "@/handlers/prompts";
 import type { PromptSetting } from "@/handlers/prompts";
 import * as settings from "@/handlers/settings";
 import type { Settings as SettingsData } from "@/handlers/settings";
+import { CLIS, type CliId, cli, cliOf, modelLabel } from "@/lib/engines";
 import { cn } from "@/lib/utils";
-
-const HINTS: Record<string, string> = {
-  "claude-haiku-5-5": "cheapest",
-  "claude-sonnet-5-5": "balanced",
-  "claude-opus-5-5": "most capable",
-};
 
 const LABELS: Record<string, string> = { summary: "Summary", actions: "Action items", email: "Follow-up email", worklog: "Worklog" };
 
@@ -78,27 +74,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         <div className="mx-auto max-w-[720px] px-6 py-6">
           {error && <p className="mb-4 rounded-lg border border-destructive/30 px-3 py-2 text-destructive">{error}</p>}
 
-          {section === "model" && data && (
-            <Pane title="Model">
-              <label className="mb-1 block text-xs font-medium text-muted-foreground" htmlFor="model">
-                Default model for runs
-              </label>
-              <Select value={data.model} onValueChange={changeModel}>
-                <SelectTrigger id="model" size="sm" className="w-80 max-w-full font-mono">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[...new Set([data.model, ...data.models])].map((id) => (
-                    <SelectItem key={id} value={id} className="font-mono">
-                      {id}
-                      {HINTS[id] && <span className="ml-2 font-sans text-muted-foreground">{HINTS[id]}</span>}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="mt-2 text-[12px] text-cloud">Claude models send the transcript to Anthropic.</p>
-            </Pane>
-          )}
+          {section === "model" && data && <ModelPane data={data} onChange={changeModel} onError={setError} />}
 
           {section === "prompts" && data && (
             <Pane title="Prompts">
@@ -116,6 +92,74 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         </div>
       </main>
     </div>
+  );
+}
+
+function ModelPane({ data, onChange, onError }: { data: SettingsData; onChange: (model: string) => void; onError: (e: string) => void }) {
+  const current = cliOf(data.model);
+  const [options, setOptions] = useState<string[] | null>(null);
+
+  // Asked of the CLI itself each time, so new models appear without an Afterword release.
+  useEffect(() => {
+    setOptions(null);
+    models.index(current).then(setOptions, (e) => {
+      setOptions([current]);
+      onError(String(e));
+    });
+  }, [current, onError]);
+
+  const installed = (id: CliId) => data.installed_clis.includes(id);
+
+  return (
+    <Pane title="Model">
+      <div className="flex flex-wrap gap-4">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground" htmlFor="cli">
+            CLI
+          </label>
+          {/* Switching CLI starts on its own default model, which every CLI has. */}
+          <Select value={current} onValueChange={(id) => onChange(id)}>
+            <SelectTrigger id="cli" size="sm" className="w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CLIS.map((c) => (
+                <SelectItem key={c.id} value={c.id} disabled={!installed(c.id)}>
+                  {c.label}
+                  {!installed(c.id) && <span className="ml-2 text-muted-foreground">not installed</span>}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground" htmlFor="model">
+            Model
+          </label>
+          <Select value={data.model} onValueChange={onChange} disabled={!options}>
+            <SelectTrigger id="model" size="sm" className="w-72 max-w-full font-mono">
+              {options ? <SelectValue /> : <span className="font-sans text-muted-foreground">Asking {cli(current).label}…</span>}
+            </SelectTrigger>
+            <SelectContent>
+              {[...new Set([data.model, ...(options ?? [])])].map((id) => (
+                <SelectItem key={id} value={id} className="font-mono">
+                  {modelLabel(id) === "Default" ? (
+                    <span className="font-sans">
+                      Default <span className="text-muted-foreground">{cli(current).label}'s own setting</span>
+                    </span>
+                  ) : (
+                    modelLabel(id)
+                  )}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <p className="mt-3 text-[12px] text-cloud">
+        {cli(current).label} sends the transcript to {cli(current).vendor}. It uses your own sign-in to that CLI.
+      </p>
+    </Pane>
   );
 }
 
@@ -242,7 +286,7 @@ function McpPane({ onError }: { onError: (e: string) => void }) {
 const CLI = `afterword list                                 # meetings, newest first
 afterword run <meeting-id>                     # the enabled generators
 afterword run <meeting-id> --gen summary,actions
-afterword run <meeting-id> --model claude-sonnet-5-5 --force
+afterword run <meeting-id> --model codex --force   # or sonnet, agy:<model>…
 afterword model [<id>]                         # show or save the default model
 afterword prompt actions [--set file | --reset]
 afterword prompt email --enable                # or --disable
@@ -253,7 +297,7 @@ const ENV = [
   ["AFTERWORD_OUTPUT_DIR", "~/Library/Application Support/afterword"],
   ["AFTERWORD_DATABASE_URL", "postgres://postgres@127.0.0.1:5432/afterword"],
   ["AFTERWORD_MODEL", "claude-haiku-5-5, until a model is saved here"],
-  ["AFTERWORD_CLAUDE_BIN", "claude on PATH, then ~/.local/bin, /opt/homebrew/bin, /usr/local/bin"],
+  ["AFTERWORD_CLAUDE_BIN, _CODEX_BIN, _AGY_BIN, _GROK_BIN", "each CLI on PATH, then ~/.local/bin, /opt/homebrew/bin, /usr/local/bin"],
 ];
 
 function DocsPane() {
@@ -277,7 +321,7 @@ function DocsPane() {
           <ul className="list-disc pl-5">
             <li>Hex's folder is only ever read. Nothing there is written, moved or deleted.</li>
             <li>Outputs stay on this Mac: JSON files in ~/Library/Application Support/afterword and a local Postgres database.</li>
-            <li className="text-cloud">Running a generator sends that meeting's transcript to Anthropic through the claude CLI. Nothing is sent until you press Run.</li>
+            <li className="text-cloud">Running a generator sends that meeting's transcript to the vendor of the CLI picked in Model (Anthropic, OpenAI, Google or xAI). Nothing is sent until you press Run.</li>
             <li>The email and worklog are written from the stored summary and action items, so they don't send the transcript again.</li>
             <li>Run uses the generators switched on in Prompts: Summary and Action items by default.</li>
             <li>A generator doesn't run again when the same model already ran it on the same transcript; Run again forces it.</li>
