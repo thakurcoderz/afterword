@@ -10,7 +10,7 @@ Reads finished Hex meetings (`~/Library/Application Support/hex/meetings/<id>/`)
 - `src/models/meeting.rs` — Hex manifest + `transcript.ndjson` parser (`microphone` = You, `system` = Them). Fails on any `schema_version` other than 1.
 - `src/models/setting.rs` — key/value settings (`model`, `prompt.<generator>`), shared with the future settings page.
 - `src/models/generator_run.rs` — Postgres record of each generator's latest output and the transcript sha256 it came from.
-- `src/generators/` — `Generator` trait (prompt + JSON schema + render) and one file per generator: `summary` (title, overview, key points, decisions, open questions, chapter sections — one call, to send the transcript once), `actions`, `email` and `worklog`. The last two read the stored summary + action items for the current transcript (`notes_or_transcript`) and only fall back to the transcript. Registered in `app.rs`; order = run order.
+- `src/generators/` — `Generator` trait (prompt + JSON schema + render) and one file per generator: `summary` (title, overview, key points, decisions, open questions, chapter sections — one call, to send the transcript once), `actions`, `email` and `worklog`. The last two read the stored summary + action items for the current transcript (`notes_or_transcript`) and only fall back to the transcript. Registered in `app.rs`; order = run order. A plain run takes only the enabled ones (`enabled.<gen>` setting, else `enabled_by_default`: summary and actions on, email and worklog off); `--gen` overrides.
 - `src/services/claude_code.rs` — `ModelClient` over the local `claude -p` CLI (cloud model: sends the transcript to Anthropic).
 - `src/actions/run_generator.rs` — skip-if-unchanged, call model, snap cited `start_ms`, write `<output>/<id>/<gen>.json`, save run.
 - `src/config/` — the only code reading env vars / paths.
@@ -50,3 +50,4 @@ Reads finished Hex meetings (`~/Library/Application Support/hex/meetings/<id>/`)
 - Every generated item carries a `start_ms` that exists in the transcript.
 - Tests live in `tests/`, never beside source. Comments explain why, not what.
 - No AI attribution in commits or PRs.
+- Releases: CI on `main` publishes `v<version>` only when that version has no release yet. A PR that should ship bumps the version (semver) in `src-tauri/tauri.conf.json`, `package.json` and both `Cargo.toml` files.

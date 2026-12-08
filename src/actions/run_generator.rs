@@ -17,7 +17,7 @@ pub struct RunResult {
     pub generated: bool,
 }
 
-/// Runs the requested generators (all when empty) on one finished meeting, one model call at a time.
+/// Runs the requested generators (the enabled ones when empty) on one finished meeting, one model call at a time.
 pub async fn run_meeting<M: ModelClient>(
     app: &App<M>,
     id: &str,
@@ -25,7 +25,7 @@ pub async fn run_meeting<M: ModelClient>(
     model: Option<&str>,
     force: bool,
 ) -> Result<(Meeting, Vec<RunResult>)> {
-    let generators = app.generators(generator_ids)?;
+    let generators = app.generators_to_run(generator_ids).await?;
     let model = app.model(model).await?;
     let meeting = Meeting::find(&app.config.hex_dir, id)?;
     if !meeting.is_complete() {

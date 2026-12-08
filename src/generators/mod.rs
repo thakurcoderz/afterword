@@ -25,6 +25,11 @@ pub trait Generator: Send + Sync {
     fn schema(&self) -> Value;
     fn render(&self, output: &Value) -> String;
 
+    /// Whether a plain run includes this generator until the user switches it on or off.
+    fn enabled_by_default(&self) -> bool {
+        true
+    }
+
     fn prompt(&self, meeting: &Meeting, transcript: &Transcript, _earlier: &Outputs) -> String {
         format!(
             "Meeting: {}\nSource: {}\n\nTranscript:\n{}",

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -101,6 +102,9 @@ export default function Settings({ onClose }: { onClose: () => void }) {
 
           {section === "prompts" && data && (
             <Pane title="Prompts">
+              <p className="mb-6 text-muted-foreground">
+                Run uses the generators switched on here. Each one that reads the transcript sends it to the model.
+              </p>
               {data.prompts.map((p) => (
                 <PromptEditor key={p.generator} setting={p} onError={setError} />
               ))}
@@ -236,11 +240,12 @@ function McpPane({ onError }: { onError: (e: string) => void }) {
 }
 
 const CLI = `afterword list                                 # meetings, newest first
-afterword run <meeting-id>                     # all generators
+afterword run <meeting-id>                     # the enabled generators
 afterword run <meeting-id> --gen summary,actions
 afterword run <meeting-id> --model claude-sonnet-5-5 --force
 afterword model [<id>]                         # show or save the default model
 afterword prompt actions [--set file | --reset]
+afterword prompt email --enable                # or --disable
 afterword mcp                                  # MCP server over stdio`;
 
 const ENV = [
@@ -274,6 +279,7 @@ function DocsPane() {
             <li>Outputs stay on this Mac: JSON files in ~/Library/Application Support/afterword and a local Postgres database.</li>
             <li className="text-cloud">Running a generator sends that meeting's transcript to Anthropic through the claude CLI. Nothing is sent until you press Run.</li>
             <li>The email and worklog are written from the stored summary and action items, so they don't send the transcript again.</li>
+            <li>Run uses the generators switched on in Prompts: Summary and Action items by default.</li>
             <li>A generator doesn't run again when the same model already ran it on the same transcript; Run again forces it.</li>
           </ul>
         </section>
@@ -319,13 +325,21 @@ function PromptEditor({ setting, onError }: { setting: PromptSetting; onError: (
 
   return (
     <div className="mb-8 last:mb-0">
-      <div className="mb-1.5 flex items-baseline gap-3">
+      <div className="mb-1.5 flex items-center gap-3">
         <label className="font-medium" htmlFor={`prompt-${setting.generator}`}>
           {LABELS[setting.generator] ?? setting.generator} system prompt
         </label>
         <span className={saved.is_custom ? "text-[12px] text-primary" : "text-[12px] text-muted-foreground"}>
           {saved.is_custom ? "Custom prompt" : "Built-in prompt"}
         </span>
+        <label className="ml-auto flex h-7 cursor-default items-center gap-2 text-[12px] text-muted-foreground">
+          {saved.enabled ? "Runs" : "Off"}
+          <Switch
+            checked={saved.enabled}
+            onCheckedChange={(enabled) => prompts.update({ generator: setting.generator, enabled }).then(setSaved, (e) => onError(String(e)))}
+            aria-label={`Run ${LABELS[setting.generator] ?? setting.generator}`}
+          />
+        </label>
       </div>
       <Textarea
         id={`prompt-${setting.generator}`}

@@ -87,7 +87,35 @@ impl<M> App<M> {
             prompt,
             built_in: generator.system_prompt(),
             is_custom,
+            enabled: self.is_enabled(generator).await?,
         })
+    }
+
+    pub async fn save_enabled(&self, generator_id: &str, enabled: bool) -> Result<PromptSetting> {
+        let generator = self.generators(&[generator_id.to_owned()])?[0];
+        Setting::put(&self.db, &Setting::enabled_key(generator.id()), &enabled.to_string()).await?;
+        self.prompt_setting(generator).await
+    }
+
+    pub async fn prompt_setting_for(&self, generator_id: &str) -> Result<PromptSetting> {
+        self.prompt_setting(self.generators(&[generator_id.to_owned()])?[0])
+            .await
+    }
+
+    pub async fn is_enabled(&self, generator: &dyn Generator) -> Result<bool> {
+        let saved = Setting::get(&self.db, &Setting::enabled_key(generator.id())).await?;
+        Ok(saved.map_or(generator.enabled_by_default(), |v| v == "true"))
+    }
+
+    /// What a run does: the named generators, or the enabled ones when none are named.
+    pub async fn generators_to_run(&self, ids: &[String]) -> Result<Vec<&dyn Generator>> {
+        let mut chosen = Vec::new();
+        for generator in self.generators(ids)? {
+            if !ids.is_empty() || self.is_enabled(generator).await? {
+                chosen.push(generator);
+            }
+        }
+        Ok(chosen)
     }
 
     /// The saved custom prompt for a generator, or its built-in one.

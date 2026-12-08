@@ -11,6 +11,10 @@ impl Generator for FollowUpEmail {
         "email"
     }
 
+    fn enabled_by_default(&self) -> bool {
+        false
+    }
+
     fn system_prompt(&self) -> &'static str {
         "You draft a short follow-up email that the person who recorded a meeting (\"You\") sends to the other \
 attendees afterwards.

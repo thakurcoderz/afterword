@@ -54,7 +54,7 @@ async fn listing_marks_live_meetings_and_finished_generators(db: PgPool) {
     assert!(
         listing
             .lines()
-            .any(|l| l.starts_with("wispr-aaaa-bbbb") && l.ends_with("✓ actions,email,summary,worklog"))
+            .any(|l| l.starts_with("wispr-aaaa-bbbb") && l.ends_with("✓ actions,summary"))
     );
 }
 

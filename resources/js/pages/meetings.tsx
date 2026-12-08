@@ -23,6 +23,7 @@ export default function Meetings({ onSettings }: { onSettings: () => void }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<MeetingDetail | null>(null);
   const [model, setModel] = useState("");
+  const [enabled, setEnabled] = useState<string[]>(["summary", "actions"]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -53,7 +54,10 @@ export default function Meetings({ onSettings }: { onSettings: () => void }) {
       setRows(list);
       setSelected((current) => current ?? list[0]?.id ?? null);
     }, setError);
-    settings.show().then((s) => setModel(s.model), setError);
+    settings.show().then((s) => {
+      setModel(s.model);
+      setEnabled(s.prompts.filter((p) => p.enabled).map((p) => p.generator));
+    }, setError);
   }, []);
 
   useEffect(() => {
@@ -164,7 +168,7 @@ export default function Meetings({ onSettings }: { onSettings: () => void }) {
         <div className="mx-auto max-w-[720px] px-6 py-6">
           {error && <p className="mb-4 rounded-lg border border-destructive/30 px-3 py-2 text-destructive">{error}</p>}
           {detail ? (
-            <MeetingView detail={detail} model={model} running={running} onRun={run} />
+            <MeetingView detail={detail} model={model} enabled={enabled} running={running} onRun={run} />
           ) : (
             <p className="text-muted-foreground">Select a meeting.</p>
           )}
@@ -218,7 +222,26 @@ function MeetingList({ rows, selected, onSelect }: { rows: MeetingRow[]; selecte
   );
 }
 
-function MeetingView({ detail, model, running, onRun }: { detail: MeetingDetail; model: string; running: boolean; onRun: () => void }) {
+const TABS = [
+  { id: "summary", label: "Summary" },
+  { id: "actions", label: "Action items" },
+  { id: "email", label: "Email" },
+  { id: "worklog", label: "Worklog" },
+];
+
+function MeetingView({
+  detail,
+  model,
+  enabled,
+  running,
+  onRun,
+}: {
+  detail: MeetingDetail;
+  model: string;
+  enabled: string[];
+  running: boolean;
+  onRun: () => void;
+}) {
   const { meeting, runs } = detail;
   const actions = runs.find((r) => r.generator === "actions");
   const summary = runs.find((r) => r.generator === "summary");
@@ -235,6 +258,8 @@ function MeetingView({ detail, model, running, onRun }: { detail: MeetingDetail;
     </Sheet>
   );
   const isComplete = meeting.status === "complete" && meeting.ended_at_ms !== null;
+  // Switched-off generators keep their tab while this meeting still has their output.
+  const tabs = TABS.filter((t) => enabled.includes(t.id) || runs.some((r) => r.generator === t.id));
 
   return (
     <article>
@@ -259,12 +284,14 @@ function MeetingView({ detail, model, running, onRun }: { detail: MeetingDetail;
         </div>
       </header>
 
-      <Tabs defaultValue="summary">
+      {/* Keyed on the tab set so the selection resets when a tab it pointed at goes away. */}
+      <Tabs key={tabs.map((t) => t.id).join()} defaultValue={tabs[0]?.id}>
         <TabsList variant="line" className="mb-4 w-full justify-start border-b">
-          <TabsTrigger value="summary" className="flex-none">Summary</TabsTrigger>
-          <TabsTrigger value="actions" className="flex-none">Action items</TabsTrigger>
-          <TabsTrigger value="email" className="flex-none">Email</TabsTrigger>
-          <TabsTrigger value="worklog" className="flex-none">Worklog</TabsTrigger>
+          {tabs.map((t) => (
+            <TabsTrigger key={t.id} value={t.id} className="flex-none">
+              {t.label}
+            </TabsTrigger>
+          ))}
         </TabsList>
         <TabsContent value="email">
           {email ? <FollowUpEmail output={email.output as EmailOutput} /> : empty("follow-up email")}

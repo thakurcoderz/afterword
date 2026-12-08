@@ -22,7 +22,7 @@ async fn meetings_are_listed_newest_first_with_their_finished_generators(db: PgP
 
     let ids: Vec<&str> = rows.iter().map(|r| r["id"].as_str().unwrap()).collect();
     assert_eq!(ids, ["1810000000000-22222", "1800000000000-11111", "wispr-aaaa-bbbb"]);
-    assert_eq!(rows[2]["generators"], json!(["actions", "email", "summary", "worklog"]));
+    assert_eq!(rows[2]["generators"], json!(["actions", "summary"]));
     // The Wispr call keeps its real title; a generated one only stands in for an unnamed Meet call.
     assert_eq!(rows[2]["display_title"], "Pipeline chat");
     assert_eq!(rows[1]["display_title"], "abc-defg-hij");

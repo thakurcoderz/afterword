@@ -31,7 +31,7 @@ pub enum Command {
     /// Run generators on one meeting. This sends its transcript to the configured Claude model.
     Run {
         id: String,
-        /// Comma-separated generator ids; all of them when omitted.
+        /// Comma-separated generator ids; the enabled ones (summary, actions by default) when omitted.
         #[arg(long = "gen", value_delimiter = ',')]
         generators: Vec<String>,
         /// Use this model for this run only, instead of the saved default.
@@ -52,6 +52,12 @@ pub enum Command {
         /// Go back to the built-in prompt.
         #[arg(long)]
         reset: bool,
+        /// Include this generator when `run` names none.
+        #[arg(long, conflicts_with = "disable")]
+        enable: bool,
+        /// Leave this generator out unless `run --gen` names it.
+        #[arg(long)]
+        disable: bool,
     },
     /// MCP server over stdio for AI agents: `claude mcp add afterword -- afterword mcp`.
     Mcp,
@@ -83,7 +89,16 @@ pub async fn dispatch<M: ModelClient>(app: &App<M>, cli: Cli, out: &mut impl Wri
             force,
         } => run::handle(app, &id, &generators, model.as_deref(), force, out).await,
         Command::Model { id } => model::handle(app, id.as_deref(), out).await,
-        Command::Prompt { generator, set, reset } => prompt::handle(app, &generator, set.as_deref(), reset, out).await,
+        Command::Prompt {
+            generator,
+            set,
+            reset,
+            enable,
+            disable,
+        } => {
+            let enabled = (enable || disable).then_some(enable);
+            prompt::handle(app, &generator, set.as_deref(), reset, enabled, out).await
+        }
         Command::Mcp => mcp::handle(app, out).await,
     }
 }
