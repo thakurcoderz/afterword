@@ -6,7 +6,7 @@ Reads finished Hex meetings (`~/Library/Application Support/hex/meetings/<id>/`)
 
 - `src/main.rs` — one line: `console::main()`.
 - `src/app.rs` — composition root: `configure()` registers generators; `connect()` opens Postgres, runs migrations, builds the Claude client.
-- `src/console/` — clap commands, one file each (`list.rs`, `run.rs`); `dispatch()` is what tests call.
+- `src/console/` — clap commands, one file each (`list.rs`, `run.rs`); `dispatch()` is what tests call. `mcp.rs` is a stdio MCP server (hand-rolled JSON-RPC, like Burrow's) whose tools reuse `list`/`run`; tests call `mcp::handle_line`.
 - `src/models/meeting.rs` — Hex manifest + `transcript.ndjson` parser (`microphone` = You, `system` = Them). Fails on any `schema_version` other than 1.
 - `src/models/setting.rs` — key/value settings (`model`, `prompt.<generator>`), shared with the future settings page.
 - `src/models/generator_run.rs` — Postgres record of each generator's latest output and the transcript sha256 it came from.
@@ -32,6 +32,7 @@ Reads finished Hex meetings (`~/Library/Application Support/hex/meetings/<id>/`)
 ## Commands
 
 - `cargo run -- list` / `cargo run -- run <id> [--gen actions] [--model <id>] [--force]`
+- `afterword mcp` — MCP server over stdio: `claude mcp add afterword -- afterword mcp`. Tools: `list_meetings`, `meeting_outputs` (stored, no model call), `run_generators` (calls the model).
 - `cargo run -- model [<id>]` — show or save the default model (settings table)
 - `cargo run -- prompt <gen> [--set <file|-> | --reset]` — show or replace a generator's system prompt
 - `cargo test` (needs Burrow Postgres on 127.0.0.1:5432; `.cargo/config.toml` sets `DATABASE_URL` for `sqlx::test`)

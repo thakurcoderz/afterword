@@ -58,6 +58,68 @@ ditto target/release/bundle/macos/Afterword.app /Applications/Afterword.app
 
 Quit the running app from its menu-bar icon before replacing it.
 
+## AI agents (MCP)
+
+`afterword mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio. AI clients start it themselves, so install the binary first:
+
+```sh
+cargo install --path .     # puts afterword in ~/.cargo/bin
+```
+
+Tools:
+
+- `list_meetings`: meetings, newest first, with what already ran
+- `meeting_outputs`: the stored summary, action items, email and worklog as Markdown (never calls the model)
+- `run_generators`: generates outputs for a meeting. This sends its transcript to the configured Claude model and can take minutes.
+
+**Claude Code**
+
+```sh
+claude mcp add afterword -- afterword mcp
+```
+
+**Claude Desktop**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "afterword": {
+      "command": "/Users/<you>/.cargo/bin/afterword",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+**Cursor**: `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project) takes the same `mcpServers` block as Claude Desktop.
+
+**VS Code**: `.vscode/mcp.json`
+
+```json
+{
+  "servers": {
+    "afterword": {
+      "command": "/Users/<you>/.cargo/bin/afterword",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+**Zed**: `settings.json`
+
+```json
+{
+  "context_servers": {
+    "afterword": {
+      "command": { "path": "/Users/<you>/.cargo/bin/afterword", "args": ["mcp"] }
+    }
+  }
+}
+```
+
+Apps opened from Finder get a minimal PATH, so the JSON configs use the binary's full path (`which afterword`). Postgres must be running, as it is for the CLI. Check the server with the MCP Inspector: `npx @modelcontextprotocol/inspector afterword mcp`.
+
 ## Configuration
 
 Model and prompts are set in the app's Settings or with `afterword model` / `afterword prompt`. These environment variables override paths for the CLI and `tauri dev` (an app opened from Finder doesn't see them):
