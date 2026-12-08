@@ -20,6 +20,10 @@ pub enum Error {
     InvalidModel(String),
     #[error("a system prompt cannot be empty")]
     EmptyPrompt,
+    #[error("unknown setting {0:?}")]
+    UnknownConfig(String),
+    #[error("unsupported database {0:?}: use a postgres:// or sqlite:// URL")]
+    UnsupportedDatabase(String),
     #[error("model failed: {0}")]
     Model(String),
     #[error("{path}: {source}")]

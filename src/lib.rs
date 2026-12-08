@@ -8,4 +8,4 @@ pub mod services;
 pub mod support;
 pub mod testing;
 
-pub use app::{App, configure, connect};
+pub use app::{App, configure, connect, open_database};

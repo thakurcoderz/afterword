@@ -27,6 +27,7 @@ pub fn create(db: PgPool, output_dir: &Path, claude_bin: &Path) -> TestApp {
         hex_dir: afterword::testing::fixtures("meetings"),
         output_dir: output_dir.into(),
         database_url: String::new(),
+        config_file: output_dir.join("config.json"),
         claude_bin: claude_bin.display().to_string(),
         codex_bin: "codex".into(),
         agy_bin: "agy".into(),
@@ -37,7 +38,7 @@ pub fn create(db: PgPool, output_dir: &Path, claude_bin: &Path) -> TestApp {
     let model = AgentCli::new(&config);
     // invoke() blocks the test's runtime while commands run on Tauri's; a lazy pool to the same test
     // database opens its connections on Tauri's runtime instead, so they never wait on the blocked one.
-    let db = PgPool::connect_lazy_with((*db.connect_options()).clone());
+    let db = afterword::testing::any_pool(&db);
     app.manage::<AppState>(afterword::configure(config, db, model));
     let window = WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()

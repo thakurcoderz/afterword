@@ -1,7 +1,7 @@
 use tauri::Runtime;
 use tauri::ipc::Invoke;
 
-use crate::handlers::{generator_runs, mcp, meetings, models, prompts, searches, settings};
+use crate::handlers::{config, generator_runs, mcp, meetings, models, prompts, searches, settings};
 
 pub fn routes<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
@@ -10,6 +10,9 @@ pub fn routes<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stati
         searches::searches_index,
         generator_runs::generator_runs_store,
         settings::settings_show,
+        config::config_show,
+        config::config_update,
+        config::app_restart,
         settings::settings_update,
         prompts::prompts_update,
         prompts::prompts_destroy,

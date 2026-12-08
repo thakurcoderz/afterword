@@ -1,6 +1,6 @@
 [package]
 name = "afterword-app"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 publish = false
 
@@ -19,6 +19,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "macros", "migrate"] }
 thiserror = "2"
+tauri-plugin-dialog = "2"
 
 [features]
 # Enables src/testing.rs (Tauri mock runtime); `cargo test` turns it on through the self dev-dependency below.

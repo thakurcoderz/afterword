@@ -1,5 +1,5 @@
 use serde::Serialize;
-use sqlx::PgPool;
+use sqlx::AnyPool;
 
 use crate::support::{Error, Result};
 
@@ -30,17 +30,17 @@ impl Setting {
         format!("enabled.{generator}")
     }
 
-    pub async fn get(db: &PgPool, key: &str) -> Result<Option<String>> {
+    pub async fn get(db: &AnyPool, key: &str) -> Result<Option<String>> {
         Ok(sqlx::query_scalar("SELECT value FROM settings WHERE key = $1")
             .bind(key)
             .fetch_optional(db)
             .await?)
     }
 
-    pub async fn put(db: &PgPool, key: &str, value: &str) -> Result<()> {
+    pub async fn put(db: &AnyPool, key: &str, value: &str) -> Result<()> {
         sqlx::query(
             "INSERT INTO settings (key, value) VALUES ($1, $2)
-             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP",
         )
         .bind(key)
         .bind(value)
@@ -49,7 +49,7 @@ impl Setting {
         Ok(())
     }
 
-    pub async fn forget(db: &PgPool, key: &str) -> Result<()> {
+    pub async fn forget(db: &AnyPool, key: &str) -> Result<()> {
         sqlx::query("DELETE FROM settings WHERE key = $1")
             .bind(key)
             .execute(db)

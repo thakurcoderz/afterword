@@ -5,17 +5,17 @@ Reads finished Hex meetings (`~/Library/Application Support/hex/meetings/<id>/`)
 ## Layout
 
 - `src/main.rs` — one line: `console::main()`.
-- `src/app.rs` — composition root: `configure()` registers generators; `connect()` opens Postgres, runs migrations, builds the Claude client.
+- `src/app.rs` — composition root: `configure()` registers generators; `open_database()` connects through sqlx's Any driver to Postgres or SQLite and runs that backend's migrations; `connect()` uses it and builds the CLI client.
 - `src/console/` — clap commands, one file each (`list.rs`, `run.rs`); `dispatch()` is what tests call. `mcp.rs` is a stdio MCP server (hand-rolled JSON-RPC, like Burrow's) whose tools reuse `list`/`run`; tests call `mcp::handle_line`.
 - `src/models/meeting.rs` — Hex manifest + `transcript.ndjson` parser (`microphone` = You, `system` = Them). Fails on any `schema_version` other than 1.
 - `src/models/setting.rs` — key/value settings (`model`, `prompt.<generator>`), shared with the future settings page.
-- `src/models/generator_run.rs` — Postgres record of each generator's latest output and the transcript sha256 it came from.
+- `src/models/generator_run.rs` — record (Postgres or SQLite) of each generator's latest output (JSON stored as TEXT: Any has no JSON type) and the transcript sha256 it came from.
 - `src/generators/` — `Generator` trait (prompt + JSON schema + render) and one file per generator: `summary` (title, overview, key points, decisions, open questions, chapter sections — one call, to send the transcript once), `actions`, `email` and `worklog`. The last two read the stored summary + action items for the current transcript (`notes_or_transcript`) and only fall back to the transcript. Registered in `app.rs`; order = run order. A plain run takes only the enabled ones (`enabled.<gen>` setting, else `enabled_by_default`: summary and actions on, email and worklog off); `--gen` overrides.
 - `src/services/agent_cli.rs` — `ModelClient` over the local agent CLIs: `claude -p`, `codex exec`, `agy --print`, `grok --prompt-file`, picked per call by `Cli::parse(model)` (`haiku` → Claude, `codex` → its default, `agy:<model>`). All are cloud: the transcript goes to the vendor. `models()` asks the CLI for its list; never hard-code model ids.
 - `src/actions/run_generator.rs` — skip-if-unchanged, call model, snap cited `start_ms`, write `<output>/<id>/<gen>.json`, save run.
-- `src/config/` — the only code reading env vars / paths.
+- `src/config/` — the only code reading env vars / paths. Each `KEYS` entry resolves env var → `config.json` (saved by Settings → Configuration) → `defaults()`; the database defaults to SQLite.
 - `src/testing.rs` — `testing::create()` builds the app with `FakeModel`.
-- `database/migrations/` — sqlx SQL migrations, forward-only.
+- `database/migrations/` (Postgres) and `database/migrations-sqlite/` — sqlx SQL migrations, forward-only. A schema change needs both; keep queries to SQL both accept (`$1` binds, `CURRENT_TIMESTAMP`, `ON CONFLICT`, `RETURNING`).
 - `tests/` — feature tests through `console::dispatch`; fixtures under `tests/fixtures/`.
 
 ## Menu-bar app (Tauri)
