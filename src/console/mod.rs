@@ -1,4 +1,5 @@
 mod list;
+pub mod mcp;
 mod model;
 mod prompt;
 mod run;
@@ -52,6 +53,8 @@ pub enum Command {
         #[arg(long)]
         reset: bool,
     },
+    /// MCP server over stdio for AI agents: `claude mcp add afterword -- afterword mcp`.
+    Mcp,
 }
 
 pub async fn main() -> ExitCode {
@@ -81,5 +84,6 @@ pub async fn dispatch<M: ModelClient>(app: &App<M>, cli: Cli, out: &mut impl Wri
         } => run::handle(app, &id, &generators, model.as_deref(), force, out).await,
         Command::Model { id } => model::handle(app, id.as_deref(), out).await,
         Command::Prompt { generator, set, reset } => prompt::handle(app, &generator, set.as_deref(), reset, out).await,
+        Command::Mcp => mcp::handle(app, out).await,
     }
 }
