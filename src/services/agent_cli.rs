@@ -9,17 +9,19 @@ use super::ModelClient;
 use crate::config::Config;
 use crate::support::{Error, Result};
 
-/// The agent CLIs a run can go through. Every one of them sends the transcript to its vendor's cloud.
+/// What a run can go through. The agent CLIs send the transcript to their vendor's cloud; Ollama runs the model on
+/// this Mac (or wherever `ollama_url` points).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cli {
     Claude,
     Codex,
     Agy,
     Grok,
+    Ollama,
 }
 
 impl Cli {
-    pub const ALL: [Cli; 4] = [Cli::Claude, Cli::Codex, Cli::Agy, Cli::Grok];
+    pub const ALL: [Cli; 5] = [Cli::Claude, Cli::Codex, Cli::Agy, Cli::Grok, Cli::Ollama];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -27,6 +29,7 @@ impl Cli {
             Cli::Codex => "codex",
             Cli::Agy => "agy",
             Cli::Grok => "grok",
+            Cli::Ollama => "ollama",
         }
     }
 
@@ -46,7 +49,8 @@ impl Cli {
 
 /// Runs a model through one of the local agent CLIs, picked per call from the model setting.
 pub struct AgentCli {
-    bins: [(Cli, String); 4],
+    bins: [(Cli, String); 5],
+    ollama_url: String,
     scratch_dir: PathBuf,
 }
 
@@ -58,7 +62,10 @@ impl AgentCli {
                 (Cli::Codex, config.codex_bin.clone()),
                 (Cli::Agy, config.agy_bin.clone()),
                 (Cli::Grok, config.grok_bin.clone()),
+                // Ollama is an HTTP API; macOS's curl talks to it, so no HTTP client is compiled in.
+                (Cli::Ollama, "curl".into()),
             ],
+            ollama_url: config.ollama_url.trim_end_matches('/').to_owned(),
             scratch_dir: config.scratch_dir.clone(),
         }
     }
@@ -71,6 +78,12 @@ impl AgentCli {
             Cli::Claude => vec!["haiku".into(), "sonnet".into(), "opus".into()],
             Cli::Codex => self.list(cli, &["debug", "models"]).await?,
             Cli::Agy | Cli::Grok => self.list(cli, &["models"]).await?,
+            // Ollama has no default model: only what has been pulled can run.
+            Cli::Ollama => {
+                let tags = format!("{}/api/tags", self.ollama_url);
+                let models = self.list(cli, &["-sS", &tags]).await?;
+                return Ok(models.into_iter().map(|m| format!("ollama:{m}")).collect());
+            }
         };
         let prefix = |model: String| match cli {
             Cli::Claude => model,
@@ -97,12 +110,23 @@ impl AgentCli {
             let stdout = String::from_utf8_lossy(&output.stdout);
             let stderr = String::from_utf8_lossy(&output.stderr);
             return Err(Error::Model(format!(
-                "{bin} could not list models: {}{}",
+                "{}could not list models: {}{}",
+                self.unreachable_hint(cli),
                 stderr.trim(),
                 stdout.trim()
             )));
         }
         Ok(parse_models(cli, &String::from_utf8_lossy(&output.stdout)))
+    }
+
+    fn unreachable_hint(&self, cli: Cli) -> String {
+        match cli {
+            Cli::Ollama => format!(
+                "Ollama isn't answering at {} (open the Ollama app or run `ollama serve`). ",
+                self.ollama_url
+            ),
+            _ => String::new(),
+        }
     }
 
     fn bin(&self, cli: Cli) -> &str {
@@ -161,6 +185,18 @@ impl ModelClient for AgentCli {
                 args.extend(["--no-memory", "--no-subagents", "--disable-web-search"].map(String::from));
                 args.extend(model.map(|m| format!("--model={m}")));
             }
+            Cli::Ollama => {
+                let model = model.ok_or_else(|| {
+                    Error::Model("pick an Ollama model (ollama:<model>); `ollama list` shows what's pulled".into())
+                })?;
+                args.extend(["-sS", "-X", "POST", "-H", "Content-Type: application/json"].map(String::from));
+                args.extend([
+                    "--data-binary".into(),
+                    "@-".into(),
+                    format!("{}/api/chat", self.ollama_url),
+                ]);
+                stdin = ollama_request(model, system, user, schema).to_string();
+            }
         }
 
         let mut child = Command::new("nice")
@@ -192,7 +228,8 @@ impl ModelClient for AgentCli {
             let stderr = String::from_utf8_lossy(&output.stderr);
             let stdout = String::from_utf8_lossy(&output.stdout);
             return Err(Error::Model(format!(
-                "{bin} exited {}: {}{}",
+                "{}{bin} exited {}: {}{}",
+                self.unreachable_hint(cli),
                 output.status,
                 stderr.trim(),
                 stdout.trim()
@@ -209,6 +246,16 @@ pub fn parse_reply(cli: Cli, stdout: &[u8]) -> Result<Value> {
     match cli {
         // Codex prints only the final message, which the schema makes the answer itself.
         Cli::Codex => return Ok(reply),
+        // `/api/chat` answers with the message text, which `format` makes JSON matching the schema.
+        Cli::Ollama => {
+            if let Some(error) = reply["error"].as_str() {
+                return failed(Some(error));
+            }
+            let content = reply["message"]["content"]
+                .as_str()
+                .ok_or_else(|| Error::Model("ollama reply had no message".into()))?;
+            return Ok(serde_json::from_str(content)?);
+        }
         Cli::Claude if reply["is_error"].as_bool() == Some(true) => return failed(reply["result"].as_str()),
         Cli::Agy if reply["status"].as_str() != Some("SUCCESS") => return failed(reply["error"].as_str()),
         Cli::Grok if reply["type"].as_str() == Some("error") => return failed(reply["message"].as_str()),
@@ -239,6 +286,14 @@ pub fn parse_models(cli: Cli, stdout: &str) -> Vec<String> {
             .filter_map(|line| line.split_once('\t'))
             .map(|(id, _)| id.trim().to_owned())
             .collect(),
+        // `/api/tags`: the pulled models, by name (`llama3.2:3b`).
+        Cli::Ollama => serde_json::from_str::<Value>(stdout)
+            .ok()
+            .and_then(|tags| tags["models"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|m| m["name"].as_str().map(str::to_owned))
+            .collect(),
         // "Available models:" then `  * <id> (default)` / `    <id>` lines; "default" is the bare id already.
         Cli::Grok => stdout
             .lines()
@@ -249,6 +304,24 @@ pub fn parse_models(cli: Cli, stdout: &str) -> Vec<String> {
             .map(str::to_owned)
             .collect(),
     }
+}
+
+/// The `/api/chat` body: the schema goes in `format` (structured outputs), temperature 0 for repeatable notes.
+pub fn ollama_request(model: &str, system: &str, user: &str, schema: &Value) -> Value {
+    // Ollama's default context is a few thousand tokens and silently drops the rest of a long transcript, so ask for
+    // enough. shortcut: ~3 characters per token plus room for the answer; count with the model's tokenizer if it still truncates.
+    let needed = (system.len() + user.len()) / 3 + 4096;
+    let num_ctx = (needed.div_ceil(1024) * 1024).max(8192);
+    serde_json::json!({
+        "model": model,
+        "messages": [
+            { "role": "system", "content": system },
+            { "role": "user", "content": user },
+        ],
+        "format": schema,
+        "stream": false,
+        "options": { "temperature": 0, "num_ctx": num_ctx },
+    })
 }
 
 /// Per-call files under the scratch dir, deleted on drop.

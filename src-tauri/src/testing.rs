@@ -32,6 +32,7 @@ pub fn create(db: PgPool, output_dir: &Path, claude_bin: &Path) -> TestApp {
         codex_bin: "codex".into(),
         agy_bin: "agy".into(),
         grok_bin: "grok".into(),
+        ollama_url: "http://127.0.0.1:11434".into(),
         default_model: "claude-haiku-5-5".into(),
         scratch_dir: output_dir.into(),
     };
